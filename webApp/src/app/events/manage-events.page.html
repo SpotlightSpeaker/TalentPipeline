@@ -1,0 +1,161 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Manage events</h1>
+    <p class="page-description">Create an event as a draft, publish it when it is ready for participants, then record attendance on the day.</p>
+  </header>
+
+  @if (messages().length) {
+    <div class="notice error" role="alert">
+      @for (message of messages(); track $index) { <p>{{ message }}</p> }
+    </div>
+  }
+
+  @if (status()) {
+    <p class="notice" role="status">{{ status() }}</p>
+  }
+
+  @if (events(); as managed) {
+    <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <section class="page-section mt-0" aria-labelledby="event-form-heading">
+        <form class="tile p-5 sm:p-6" #eventForm="ngForm" (ngSubmit)="save(eventForm)">
+          <div class="mb-6 flex items-center gap-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon [name]="editing() ? 'calendar' : 'calendar-plus'" />
+            </span>
+            <h2 class="m-0" id="event-form-heading">{{ editing() ? 'Edit event' : 'Create an event' }}</h2>
+          </div>
+          <div class="field">
+            <label for="event-title">Event title</label>
+            <input id="event-title" name="title" [(ngModel)]="title" maxlength="160" required>
+          </div>
+          <div class="field">
+            <label for="event-description">Description</label>
+            <textarea id="event-description" name="description" [(ngModel)]="description" rows="5" maxlength="2000" required></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="event-start">Starts at</label>
+              <input id="event-start" name="startsAt" type="datetime-local" [(ngModel)]="startsAt" aria-describedby="event-local-time" required>
+            </div>
+            <div class="field">
+              <label for="event-end">Ends at</label>
+              <input id="event-end" name="endsAt" type="datetime-local" [(ngModel)]="endsAt" aria-describedby="event-local-time" required>
+            </div>
+          </div>
+          <p class="field-note -mt-3 mb-5" id="event-local-time">Enter dates and times in your local time zone.</p>
+          <div class="field">
+            <label for="event-format">Format</label>
+            <select id="event-format" name="format" [(ngModel)]="format" aria-describedby="event-format-note">
+              <option value="InPerson">In person</option>
+              <option value="Virtual">Virtual</option>
+              <option value="Hybrid">Hybrid (in person and virtual)</option>
+            </select>
+            <p class="field-note" id="event-format-note">The format cannot change while people are registered.</p>
+          </div>
+          <div class="field-row">
+            @if (offers('InPerson')) {
+              <div class="field">
+                <label for="event-in-person-capacity">In-person places</label>
+                <input id="event-in-person-capacity" name="inPersonCapacity" type="number" min="1" step="1" [(ngModel)]="inPersonCapacity" aria-describedby="event-capacity-note">
+              </div>
+            }
+            @if (offers('Virtual')) {
+              <div class="field">
+                <label for="event-virtual-capacity">Virtual places</label>
+                <input id="event-virtual-capacity" name="virtualCapacity" type="number" min="1" step="1" [(ngModel)]="virtualCapacity" aria-describedby="event-capacity-note">
+              </div>
+            }
+          </div>
+          <p class="field-note -mt-3" id="event-capacity-note">Leave places blank for no limit. When a format is full, people join its waitlist.</p>
+          <div class="button-row">
+            <button type="submit" class="primary" [disabled]="busy() || eventForm.invalid || !title.trim() || !description.trim()">
+              {{ editing() ? 'Save changes' : 'Create draft' }}
+            </button>
+            @if (editing()) {
+              <button type="button" class="ghost" [disabled]="busy()" (click)="resetForm()">Discard changes</button>
+            }
+          </div>
+        </form>
+      </section>
+
+      <section class="page-section mt-0" aria-labelledby="event-list-heading">
+        <div class="section-header">
+          <h2 id="event-list-heading">Event list</h2>
+          <span class="meta">{{ managed.length }} {{ managed.length === 1 ? 'event' : 'events' }}</span>
+        </div>
+        @if (managed.length) {
+          <ul class="tile-list">
+            @for (event of managed; track event.id) {
+              @let cancelled = event.status === 'Cancelled';
+              <li>
+                <article class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 wrap-anywhere sm:flex-row sm:gap-5 sm:p-6">
+                  <div class="flex items-baseline gap-1.5 self-start rounded-lg px-3 py-1 tabular-nums sm:w-16 sm:flex-col sm:items-center sm:gap-0 sm:py-2.5"
+                    [class]="cancelled ? 'bg-surface-hover text-ink-3' : 'bg-brand-soft text-brand-ink'" aria-hidden="true">
+                    <span class="text-xs font-medium">{{ event.startsAt | date:'MMM' }}</span>
+                    <span class="text-xl/tight font-semibold tracking-[-0.02em] sm:text-[1.75rem]/tight">{{ event.startsAt | date:'d' }}</span>
+                  </div>
+                  <div class="grid min-w-0 flex-1 content-start gap-2">
+                    <div class="flex flex-wrap gap-x-2 gap-y-1">
+                      <span class="tag" [class.green]="event.status === 'Published'" [class.red]="cancelled">{{ event.status }}</span>
+                      <span class="tag teal">{{ formatTag(event.format) }}</span>
+                    </div>
+                    <h3 class="m-0 text-lg/snug" [class.text-ink-2]="cancelled">{{ event.title }}</h3>
+                    <p class="m-0 flex items-start gap-1.5 text-sm/snug text-ink-2">
+                      <talent-icon name="clock" [size]="16" class="mt-0.5 text-ink-3" />
+                      <span>{{ event.startsAt | date:'EEE, MMM d, y, h:mm a' }} – {{ event.endsAt | date:(sameDay(event) ? 'h:mm a' : 'EEE, MMM d, y, h:mm a') }}</span>
+                    </p>
+                    <p class="m-0 text-sm font-semibold">{{ places(event) }}</p>
+                    @if (!cancelled && capacityBars(event).length) {
+                      <div class="grid gap-1.5" aria-hidden="true">
+                        @for (bar of capacityBars(event); track bar.label) {
+                          <div class="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 text-xs text-ink-3">
+                            <span>{{ bar.label }}</span>
+                            <span class="h-1.5 overflow-hidden rounded-full bg-surface-hover">
+                              <span class="block h-full rounded-full bg-brand" [style.width.%]="bar.percent"></span>
+                            </span>
+                          </div>
+                        }
+                      </div>
+                    }
+                    <p class="m-0 whitespace-pre-wrap text-ink-2">{{ event.description }}</p>
+                    @if (!cancelled) {
+                      @if (confirmingCancellation() === event.id) {
+                        <div class="notice warning m-0 mt-2">
+                          <p>Cancel this event?</p>
+                          <div class="button-row mt-3">
+                            <button class="danger small" type="button" [disabled]="busy()" (click)="cancel(event)">Confirm cancellation</button>
+                            <button class="ghost small" type="button" [disabled]="busy()" (click)="confirmingCancellation.set(null)">Keep event</button>
+                          </div>
+                        </div>
+                      } @else {
+                        <div class="button-row mt-2">
+                          @if (event.status === 'Draft') {
+                            <button class="primary small" type="button" [disabled]="busy()" (click)="publish(event)">Publish</button>
+                          } @else {
+                            <a class="primary small" [routerLink]="['/events/manage', event.id, 'attendance']">Record attendance</a>
+                          }
+                          <button class="tertiary small" type="button" [disabled]="busy()" (click)="edit(event)">Edit</button>
+                          <button class="ghost small" type="button" [disabled]="busy()" (click)="confirmingCancellation.set(event.id)">Cancel event</button>
+                        </div>
+                      }
+                    }
+                  </div>
+                </article>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state grid justify-items-start gap-3">
+            <span class="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="calendar-plus" [size]="24" />
+            </span>
+            <h3 class="m-0 text-lg">No events yet</h3>
+            <p class="m-0">Fill in the form to create your first draft; participants see it only after you publish it.</p>
+          </div>
+        }
+      </section>
+    </div>
+  } @else if (!messages().length) {
+    <p class="meta" role="status">Loading events…</p>
+  }
+</section>

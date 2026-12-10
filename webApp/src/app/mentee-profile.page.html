@@ -1,0 +1,229 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Mentee profile</h1>
+    <p class="page-description">Upload your resume, check the professional details Bob extracts, approve them, then ask
+      for a mentor. Bob only uses what you approve.</p>
+  </header>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+  }
+  @if (status()) {
+    <p class="notice" role="status">{{ status() }}</p>
+  }
+
+  @if (profile(); as current) {
+    <section class="page-section" aria-labelledby="progress-heading">
+      <div class="mb-4 grid gap-3 sm:flex sm:items-center sm:justify-between">
+        <h2 id="progress-heading" class="m-0">Your progress</h2>
+        <div class="flex items-center gap-3">
+          <span class="h-2 w-32 overflow-hidden rounded-full bg-line sm:w-40" aria-hidden="true">
+            <span class="block h-full rounded-full bg-brand transition-[width]" [style.width.%]="progressPercent()"></span>
+          </span>
+          <span class="text-sm text-ink-2 tabular-nums">{{ completedSteps() }} of {{ steps().length }} steps done</span>
+        </div>
+      </div>
+      <ol class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
+        @for (step of steps(); track step.title) {
+          <li class="m-0 flex gap-3 rounded-xl border p-4" [class]="stepLook(step.state).card"
+            [attr.aria-current]="step.state === 'current' ? 'step' : null">
+            <span class="grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold"
+              [class]="stepLook(step.state).marker" aria-hidden="true">
+              @if (stepLook(step.state).icon; as icon) {
+                <talent-icon [name]="icon" [size]="16" />
+              } @else {
+                {{ $index + 1 }}
+              }
+            </span>
+            <span class="grid min-w-0 flex-1 content-start gap-1">
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="visually-hidden">Step {{ $index + 1 }}</span>
+                <span class="font-semibold" [class.text-ink-2]="step.state === 'upcoming'">{{ step.title }}</span>
+                <span class="tag" [class]="stepTag(step.state)">{{ step.status }}</span>
+              </span>
+              <span class="text-sm/snug text-ink-2"
+                [class.max-sm:hidden]="step.state === 'complete' || step.state === 'upcoming'">{{ step.detail }}</span>
+            </span>
+          </li>
+        }
+      </ol>
+    </section>
+
+    <div class="page-section two-column">
+      <div class="stack-lg">
+        @if (current.latestUpload; as upload) {
+          @switch (upload.status) {
+            @case ('Processing') {
+              <p class="m-0 flex max-w-3xl items-center gap-3 rounded-lg border border-bob/30 bg-bob-soft px-4 py-3 text-sm/snug text-bob-ink"
+                role="status">
+                <talent-icon name="sparkles" [size]="18" />
+                Extracting professional information from your resume.
+              </p>
+            }
+            @case ('NeedsReplacement') {
+              <div class="notice error m-0" role="alert">
+                <p><strong>Resume needs replacement</strong></p>
+                <p>{{ replacementMessage(upload.replacementReason) }}</p>
+              </div>
+            }
+            @case ('ReadyForReview') {
+              <section aria-labelledby="review-heading">
+                <div class="section-header">
+                  <h2 id="review-heading">Review your draft</h2>
+                  <span class="tag blue">Needs your review</span>
+                </div>
+                <div class="overflow-hidden rounded-2xl border border-bob/30 bg-surface">
+                  <div class="flex items-start gap-3 border-b border-bob/20 bg-bob-soft px-6 py-4 text-bob-ink">
+                    <talent-icon name="sparkles" class="mt-0.5" />
+                    <div>
+                      <p class="m-0 font-semibold">Extracted by Bob</p>
+                      <p id="draft-help" class="m-0 text-sm/snug">Check the extracted evidence. Use commas to separate professional terms and leave personal details out.</p>
+                    </div>
+                  </div>
+                  <form class="p-6" [formGroup]="form" (ngSubmit)="saveDraft(upload)">
+                    @for (field of fields; track field.key) {
+                      <div class="field">
+                        <label [for]="field.key">{{ field.label }}</label>
+                        <input [id]="field.key" [formControlName]="field.key" aria-describedby="draft-help">
+                        @if (upload.availableTerms; as terms) {
+                          <details class="text-sm text-ink-2">
+                            <summary class="w-fit cursor-pointer text-brand-ink">Supported terms for {{ field.label.toLowerCase() }}</summary>
+                            <p class="mt-2 mb-0">{{ terms[field.key]?.join(', ') }}</p>
+                          </details>
+                        }
+                      </div>
+                    }
+                    <div class="field max-w-64">
+                      <label for="yearsExperience">Years of experience</label>
+                      <input id="yearsExperience" type="number" formControlName="yearsExperience" min="0" max="70" step="1"
+                        aria-describedby="years-help">
+                      <p id="years-help" class="field-note">Enter a whole number from 0 to 70 if supported by your resume.</p>
+                    </div>
+                    <div class="button-row">
+                      <button type="button" class="primary" [disabled]="busy() || form.dirty" (click)="approveDraft(upload)">Approve profile</button>
+                      <button type="submit" class="secondary" [disabled]="busy() || form.invalid || form.pristine">Save draft</button>
+                    </div>
+                    @if (form.dirty) {
+                      <p class="field-note mt-3">Save your changes before approving the draft.</p>
+                    }
+                  </form>
+                </div>
+              </section>
+            }
+          }
+        }
+
+        @if (current.approved) {
+          <section aria-labelledby="matching-heading">
+            <div class="section-header">
+              <h2 id="matching-heading">Mentor matching</h2>
+              @if (matchRequest(); as matching) {
+                @if (matching.status === 'Matched1') {
+                  <span class="tag green">Mentor assigned</span>
+                } @else if (matching.request) {
+                  <span class="tag purple">Requested</span>
+                }
+              }
+            </div>
+            <div class="tile flex gap-4">
+              <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="users" />
+              </span>
+              <div class="min-w-0 flex-1">
+                @if (matchRequest(); as matching) {
+                  @if (matching.status === 'Matched1') {
+                    <p role="status">An IBM Program Administrator assigned your mentor.</p>
+                  } @else if (matching.request; as request) {
+                    <p role="status">Match requested on {{ request.requestedAt | date: 'medium' }}. An IBM Program Administrator will review Bob's recommendations.</p>
+                  } @else if (matching.canRequest) {
+                    <p>Ask Bob to recommend mentors using your approved profile.</p>
+                    <div class="button-row mt-4">
+                      <button type="button" class="primary" [disabled]="busy()" (click)="requestMatch()">Request a mentor match</button>
+                    </div>
+                  } @else {
+                    <p>Mentor matching is not available for your profile right now.</p>
+                  }
+                } @else {
+                  <p class="meta">Checking your match status…</p>
+                }
+              </div>
+            </div>
+          </section>
+          @if (matchRequest()?.status === 'Matched1') {
+            <talent-mentee-reassignment class="block" />
+          }
+        }
+
+        <section aria-labelledby="resume-heading">
+          <div class="section-header">
+            <h2 id="resume-heading">{{ current.latestUpload ? 'Upload another resume' : 'Upload a resume' }}</h2>
+          </div>
+          <div class="tile">
+            @if (current.approved) {
+              <p class="meta">Your approved profile stays active while you review a replacement.</p>
+            }
+            <form class="flex gap-4" (submit)="$event.preventDefault(); upload(fileInput)">
+              <span class="hidden size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink sm:grid" aria-hidden="true">
+                <talent-icon name="upload" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="field">
+                  <label for="resume-file">Resume file</label>
+                  <input #fileInput id="resume-file" type="file" accept=".pdf,.docx,.txt" aria-describedby="resume-help"
+                    (change)="selectFile(fileInput)">
+                  <p id="resume-help" class="field-note">Choose a text-based PDF, DOCX, or TXT file up to 5 MB.</p>
+                </div>
+                <button type="submit" [class]="current.latestUpload ? 'secondary' : 'primary'"
+                  [disabled]="busy() || !selectedFile()">Upload resume</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+
+      <aside>
+        @if (current.approved; as approved) {
+          <section aria-labelledby="approved-heading">
+            <div class="section-header">
+              <h2 id="approved-heading">Approved profile</h2>
+              <span class="tag green">Active</span>
+            </div>
+            <div class="tile">
+              <p class="meta">You approved this evidence on {{ approved.approvedAt | date: 'mediumDate' }}. Bob matches you on it and nothing else.</p>
+              <dl class="m-0 mt-5 grid gap-4 [overflow-wrap:anywhere]">
+                @for (field of fields; track field.key) {
+                  @if (approved.evidence[field.key]?.length) {
+                    <div>
+                      <dt class="text-sm text-ink-3">{{ field.label }}</dt>
+                      <dd class="m-0 mt-0.5">{{ approved.evidence[field.key]?.join(', ') }}</dd>
+                    </div>
+                  }
+                }
+                @if (approved.evidence.yearsExperience != null) {
+                  <div>
+                    <dt class="text-sm text-ink-3">Years of experience</dt>
+                    <dd class="m-0 mt-0.5">{{ approved.evidence.yearsExperience }}</dd>
+                  </div>
+                }
+              </dl>
+            </div>
+          </section>
+        } @else {
+          <div class="empty-state px-6 py-8">
+            <span class="mb-4 grid size-11 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="file-text" [size]="22" />
+            </span>
+            <h2 class="mb-2 text-lg">No approved profile yet</h2>
+            <p>Your profile is incomplete. Upload a resume and approve the draft to complete it.</p>
+          </div>
+        }
+      </aside>
+    </div>
+  } @else if (!error()) {
+    <p class="meta" role="status">Loading your profile…</p>
+  } @else {
+    <div class="button-row">
+      <button type="button" class="secondary" (click)="refresh()">Refresh profile</button>
+    </div>
+  }
+</section>

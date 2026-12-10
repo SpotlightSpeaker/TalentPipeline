@@ -1,0 +1,70 @@
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<header class="sticky top-0 z-30 flex h-(--header-height) items-center gap-2 border-b border-line bg-surface/90 px-3 backdrop-blur-md sm:px-4">
+  @if (groups().length) {
+    <button class="grid size-10 place-items-center rounded-lg text-ink-2 hover:bg-surface-hover hover:text-ink lg:hidden"
+      type="button" aria-controls="side-nav" [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+      <talent-icon [name]="menuOpen() ? 'close' : 'menu'" />
+      <span class="sr-only">{{ menuOpen() ? 'Close navigation' : 'Open navigation' }}</span>
+    </button>
+  }
+  <a class="flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-ink no-underline hover:text-ink hover:no-underline"
+    [routerLink]="session()?.dashboardRoute ?? '/sign-in'">
+    <span class="grid size-8 place-items-center rounded-lg bg-brand-solid text-on-brand" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M5 17c4 0 4-5 7-5s3-5 7-5" /><circle cx="5" cy="17" r="2" fill="currentColor" /><circle cx="19" cy="7" r="2" fill="currentColor" />
+      </svg>
+    </span>
+    <span class="text-[0.9375rem] font-semibold tracking-[-0.01em]">Talent Pipeline</span>
+    <span class="hidden rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-ink sm:inline">University pilot</span>
+  </a>
+  @if (session(); as account) {
+    <div class="ml-auto flex items-center gap-1 sm:gap-3">
+      <span class="flex items-center gap-2.5">
+        <span class="grid size-8 place-items-center rounded-full bg-brand-soft-2 text-sm font-semibold text-brand-ink" aria-hidden="true">
+          {{ account.username.charAt(0).toUpperCase() }}
+        </span>
+        <span class="hidden leading-tight sm:grid">
+          <span class="text-sm font-medium text-ink">{{ account.username }}</span>
+          <span class="text-xs text-ink-3">{{ roleLabel() }}</span>
+        </span>
+      </span>
+      <button class="inline-flex h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-ink-2 hover:bg-surface-hover hover:text-ink disabled:cursor-wait disabled:text-ink-3"
+        type="button" [disabled]="signingOut()" (click)="signOut()">
+        <talent-icon name="sign-out" [size]="18" />
+        <span class="max-sm:sr-only">Sign out</span>
+      </button>
+    </div>
+  }
+</header>
+@if (signOutFailed()) {
+  <p class="notice error m-4" role="alert">Sign-out didn't finish. Try again.</p>
+}
+<div [class]="groups().length ? 'min-h-[calc(100vh-var(--header-height))] lg:grid lg:grid-cols-[var(--nav-width)_minmax(0,1fr)]' : 'min-h-[calc(100vh-var(--header-height))]'">
+  @if (groups().length) {
+    <nav id="side-nav" aria-label="Pilot tools"
+      class="fixed bottom-0 top-(--header-height) left-0 z-25 w-[min(var(--nav-width),85vw)] overflow-y-auto border-r border-line bg-surface px-3 pb-8 pt-4 transition-[translate,visibility] duration-150 ease-productive lg:sticky lg:z-auto lg:h-[calc(100vh-var(--header-height))] lg:w-auto lg:translate-x-0 lg:visible"
+      [class.-translate-x-full]="!menuOpen()" [class.invisible]="!menuOpen()">
+      <a [class]="linkClass(onHome())" [routerLink]="session()?.dashboardRoute" [attr.aria-current]="onHome() ? 'page' : null">
+        <talent-icon name="home" [size]="18" />
+        Home
+      </a>
+      @for (group of groups(); track group.label; let index = $index) {
+        <p class="mx-3 mb-1 mt-6 text-xs font-medium text-ink-3" [id]="'nav-group-' + index">{{ group.label }}</p>
+        <ul class="m-0 grid list-none gap-0.5 p-0" [attr.aria-labelledby]="'nav-group-' + index">
+          @for (item of group.items; track item.route + item.label) {
+            <li class="m-0">
+              <a [class]="linkClass(isActive(item))" [routerLink]="item.route" [attr.aria-current]="isActive(item) ? 'page' : null">
+                <talent-icon [name]="item.icon" [size]="18" />
+                {{ item.label }}
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </nav>
+    @if (menuOpen()) {
+      <div class="fixed inset-0 top-(--header-height) z-20 bg-(--overlay) lg:hidden" aria-hidden="true" (click)="closeMenu()"></div>
+    }
+  }
+  <main id="main-content" tabindex="-1" class="min-w-0"><router-outlet /></main>
+</div>

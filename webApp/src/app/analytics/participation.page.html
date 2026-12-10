@@ -1,0 +1,278 @@
+<section class="page">
+  <header class="page-header page-header-row">
+    <div>
+      @if (report(); as data) { <p class="eyebrow">{{ data.scope }}</p> }
+      <h1>Participation analytics</h1>
+      <p class="page-description">Track who takes part in the pilot and how applications, referrals, mentoring, and events
+        are going. Small counts stay hidden to protect participants.</p>
+    </div>
+    @if (state() === 'ready' && report(); as data) {
+      <div class="page-actions">
+        <button class="tertiary" type="button" [disabled]="busy() || !data.refreshedAt" (click)="exportCsv()">Export CSV</button>
+        <button class="primary" type="button" [disabled]="busy()" (click)="refresh()">Refresh</button>
+      </div>
+    }
+  </header>
+
+  @if (state() === 'loading') {
+    <p class="meta" role="status">Loading participation analytics…</p>
+  } @else if (state() === 'denied') {
+    <p class="notice error" role="alert">Your account cannot open participation analytics.</p>
+  } @else if (state() === 'error') {
+    <p class="notice error" role="alert">The pilot could not load participation analytics. Refresh to try again.</p>
+  } @else if (report(); as data) {
+    @if (errors().length) {
+      <div class="notice error" role="alert">
+        @for (message of errors(); track $index) {
+          <p>{{ message }}</p>
+        }
+      </div>
+    }
+    @if (notice()) {
+      <p class="notice" role="status">{{ notice() }}</p>
+    }
+
+    <div class="grid gap-4 lg:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]">
+      <section class="tile p-5" aria-labelledby="freshness-heading">
+        <h2 id="freshness-heading" class="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <talent-icon name="calendar-check" [size]="18" class="text-brand" />Data freshness
+        </h2>
+        @if (data.refreshedAt) {
+          <p class="mb-3 text-sm">Last successful refresh: <time [attr.datetime]="data.refreshedAt">{{ data.refreshedAt | date: 'medium' }}</time>
+            ({{ data.refreshTrigger === 'Scheduled' ? 'daily automatic refresh' : 'manual refresh' }})</p>
+        } @else {
+          <p class="mb-3 text-sm">Not refreshed yet. Select Refresh to capture the current figures.</p>
+        }
+        <p class="border-l-2 border-brand pl-3 text-sm text-ink-2">Figures refresh automatically every day. Counts from one
+          to four show as &lt;5 to protect participant privacy, and another count may be withheld when it would reveal one.</p>
+      </section>
+
+      <section class="tile p-5" aria-labelledby="filters-heading">
+        <h2 id="filters-heading" class="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <talent-icon name="sliders" [size]="18" class="text-brand" />Filters
+        </h2>
+        <form (ngSubmit)="applyFilters()">
+          <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div class="field mb-0 flex-[1_1_11rem]">
+              <label for="analytics-role">Participant role</label>
+              <select id="analytics-role" name="role" [(ngModel)]="filters.role">
+                <option value="">All participants</option>
+                <option value="Student">Students (mentees)</option>
+                <option value="Mentor">Mentors</option>
+              </select>
+            </div>
+            <div class="field mb-0 flex-[1_1_11rem]">
+              <label for="analytics-from">From (week starting Monday)</label>
+              <input id="analytics-from" name="from" type="date" [(ngModel)]="filters.from" aria-describedby="analytics-weeks">
+            </div>
+            <div class="field mb-0 flex-[1_1_11rem]">
+              <label for="analytics-to">To (week ending Sunday)</label>
+              <input id="analytics-to" name="to" type="date" [(ngModel)]="filters.to" aria-describedby="analytics-weeks">
+            </div>
+            <button class="secondary" type="submit" [disabled]="busy()">Apply filters</button>
+          </div>
+          <p id="analytics-weeks" class="field-note mt-3">Dates cover whole weeks, Monday to Sunday (UTC): a date moves to the
+            start or end of its week, so a range never isolates a single day.</p>
+        </form>
+      </section>
+    </div>
+
+    @if (data.refreshedAt) {
+      <section class="page-section" aria-labelledby="summary-heading">
+        <div class="section-header"><h2 id="summary-heading">Summary</h2></div>
+        <dl class="stat-grid m-0">
+          @for (metric of participation(); track metric.key) {
+            <div class="stat">
+              <dt class="stat-label">{{ metric.label }}</dt>
+              <dd class="stat-value m-0" [class.text-ink-3]="metric.count.suppressed"
+                [attr.aria-label]="metric.label + ': ' + describe(metric.count)">{{ show(metric.count) }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      <section class="page-section" aria-labelledby="pipeline-heading">
+        <div class="section-header"><h2 id="pipeline-heading">Applications and referrals</h2></div>
+        <p class="meta -mt-1 mb-5 max-w-4xl">Applications count only submissions a mentee confirmed; shortlisted postings and opened
+          application links do not count. Referral stages count each request when it was sent, first approved by the
+          mentor, and recorded as submitted in IBM's referral system. Each stage is dated when it happened.</p>
+        <ol class="stat-grid m-0 list-none p-0 [counter-reset:stage]">
+          @for (metric of pipeline(); track metric.key) {
+            <li class="stat m-0 grid content-start gap-3 [counter-increment:stage]">
+              <span class="grid size-7 place-items-center rounded-full bg-brand-soft text-[0.8125rem] font-semibold text-brand-ink before:content-[counter(stage)]"
+                aria-hidden="true"></span>
+              <span class="grid">
+                <span class="stat-label">{{ metric.label }}</span>
+                <span class="stat-value" [class.text-ink-3]="metric.count.suppressed">{{ show(metric.count) }}@if (metric.count.suppressed) {<span
+                  class="visually-hidden"> (fewer than five, withheld for privacy)</span>}</span>
+              </span>
+            </li>
+          }
+        </ol>
+      </section>
+
+      <div class="mt-10 grid items-start gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
+        <section class="page-section mt-0" aria-labelledby="engagement-heading">
+          <div class="section-header"><h2 id="engagement-heading">Mentorship engagement</h2></div>
+          <p class="meta -mt-1 mb-5">Active matches are counted at the last refresh, so the date range does not change
+            them. Check-ins are meetings a mentee or mentor reported, dated when reported; confirmations are dated when the
+            other participant confirmed. Matches belong to the mentee.</p>
+          <dl class="stat-grid m-0">
+            @for (metric of engagement(); track metric.key) {
+              <div class="stat">
+                <dt class="stat-label">{{ metric.label }}@if (metric.asOfRefresh) {<span class="text-ink-3"> (as of refresh)</span>}</dt>
+                <dd class="stat-value m-0" [class.text-ink-3]="metric.count.suppressed"
+                  [attr.aria-label]="metric.label + ': ' + describe(metric.count)">{{ show(metric.count) }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <section class="page-section mt-0" aria-labelledby="reassignment-heading">
+          <div class="section-header"><h2 id="reassignment-heading">Mentor reassignment</h2></div>
+          <p class="meta -mt-1 mb-5">Cases opened, different-recommendation requests, and transfers are dated when they
+            happened. Open and overdue cases are counted at the last refresh; a case is overdue after seven days open.</p>
+          <dl class="stat-grid m-0">
+            @for (metric of reassignment(); track metric.key) {
+              <div class="stat">
+                <dt class="stat-label">{{ metric.label }}@if (metric.asOfRefresh) {<span class="text-ink-3"> (as of refresh)</span>}</dt>
+                <dd class="stat-value m-0" [class.text-ink-3]="metric.count.suppressed"
+                  [attr.aria-label]="metric.label + ': ' + describe(metric.count)">{{ show(metric.count) }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      </div>
+
+      <div class="two-column mt-10">
+        <section class="page-section mt-0" aria-labelledby="feedback-heading">
+          <div class="section-header"><h2 id="feedback-heading">Feedback</h2></div>
+          <p class="meta -mt-1 mb-5">Average answers on a scale of 1 to 5, dated when submitted. An average shows only
+            when at least five responses back it.</p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th scope="col">Question</th><th scope="col" class="numeric">Responses</th><th scope="col" class="numeric">Average (1–5)</th></tr>
+              </thead>
+              <tbody>
+                @for (rating of data.ratings; track rating.key) {
+                  <tr>
+                    <th scope="row" class="font-medium">{{ rating.label }}</th>
+                    <td class="numeric">{{ show(rating.responses) }}</td>
+                    <td class="numeric">{{ average(rating) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="page-section mt-0" aria-labelledby="bob-summary-heading">
+          <div class="section-header"><h2 id="bob-summary-heading">Bob summary</h2></div>
+          <div class="rounded-xl border border-bob/25 bg-bob-soft p-5">
+            <p class="mb-4 flex items-start gap-2 text-sm text-ink-2">
+              <talent-icon name="sparkles" [size]="18" class="mt-px text-bob-ink" />
+              <span>Bob summarizes only the figures shown on this page for the current filters. Withheld figures are not sent
+                to Bob.</span>
+            </p>
+            @if (summary(); as result) {
+              <div class="mb-4 rounded-lg bg-surface p-4">
+                <p class="mb-3 text-[0.8125rem] font-medium text-bob-ink">AI-generated by Bob ({{ result.modelVersion }}) from the refresh at
+                  <time [attr.datetime]="result.refreshedAt">{{ result.refreshedAt | date: 'medium' }}</time></p>
+                <ul class="m-0 grid list-none gap-2 p-0 text-sm">
+                  @for (line of result.highlights; track $index) {
+                    <li class="relative m-0 pl-4 before:absolute before:left-0 before:top-2 before:size-1.5 before:rounded-full before:bg-bob">{{ line }}</li>
+                  }
+                </ul>
+              </div>
+            }
+            <button class="tertiary small border-bob text-bob-ink hover:bg-surface hover:text-bob-ink" type="button" [disabled]="busy()"
+              (click)="summarize()">Summarize with Bob</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="page-section" aria-labelledby="trend-heading">
+        <div class="section-header items-end">
+          <h2 id="trend-heading">Weekly trend</h2>
+          <div class="field m-0 w-full sm:w-64">
+            <label for="trend-metric">Trend metric</label>
+            <select id="trend-metric" name="trendMetric" [ngModel]="trendKey()" (ngModelChange)="trendKey.set($event)">
+              @for (series of data.trends; track series.key) {
+                <option [value]="series.key">{{ series.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (trend(); as series) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <caption class="text-sm">{{ series.label }} by week starting</caption>
+              <thead><tr><th scope="col" class="w-32">Week of</th><th scope="col">Count</th></tr></thead>
+              <tbody>
+                @for (point of series.points; track point.weekStart) {
+                  <tr>
+                    <th scope="row" class="whitespace-nowrap font-medium tabular-nums"><time [attr.datetime]="point.weekStart">{{ point.weekStart }}</time></th>
+                    <td class="align-middle">
+                      <span class="flex items-center gap-3">
+                        <span class="block h-2.5 min-w-24 flex-1 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                          <span class="block h-full min-w-0.5 rounded-full"
+                            [class.bg-brand]="!point.count.suppressed"
+                            [class.border]="point.count.suppressed" [class.border-dashed]="point.count.suppressed"
+                            [class.border-line-strong]="point.count.suppressed" [class.bg-surface]="point.count.suppressed"
+                            [style.width]="barWidth(point.count)"></span>
+                        </span>
+                        <span class="w-8 shrink-0 text-right tabular-nums" [class.text-ink-3]="point.count.suppressed">{{ show(point.count) }}</span>
+                      </span>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="2">No weeks in the selected range. Widen the dates in the filters above.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="page-section" aria-labelledby="events-heading">
+        <div class="section-header"><h2 id="events-heading">Event drilldown</h2></div>
+        @if (data.events.length) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th scope="col">Event</th><th scope="col">Starts</th><th scope="col" class="numeric">Registrations</th><th scope="col" class="numeric">Attendance</th></tr>
+              </thead>
+              <tbody>
+                @for (item of data.events; track item.eventId) {
+                  <tr>
+                    <th scope="row" class="font-medium">{{ item.title }}</th>
+                    <td class="whitespace-nowrap">{{ item.startsAt | date: 'medium' }}</td>
+                    <td class="numeric">{{ show(item.registrations) }}</td>
+                    <td class="numeric">{{ show(item.attendance) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="empty-state grid justify-items-center gap-2 text-center">
+            <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="calendar" [size]="24" />
+            </span>
+            <h3 class="m-0">No events in this refresh</h3>
+            <p class="m-0">No published events in this refresh. Publish an event, then select Refresh to include it.</p>
+          </div>
+        }
+      </section>
+    } @else {
+      <div class="empty-state page-section grid justify-items-center gap-2 text-center">
+        <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+          <talent-icon name="chart" [size]="24" />
+        </span>
+        <h2 class="m-0 text-lg">No figures yet</h2>
+        <p class="m-0">Select Refresh to capture the current participation figures.</p>
+      </div>
+    }
+  }
+</section>

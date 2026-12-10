@@ -1,0 +1,312 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Referrals</h1>
+    <p class="page-description">
+      @if (state() === 'ready' && !overview()) {
+        Review referral requests from your mentees, ask follow-up questions, and record the referrals you submit.
+      } @else {
+        Ask your mentor to refer you for a saved opportunity and follow each request until it closes.
+      }
+    </p>
+  </header>
+
+  @if (state() === 'loading') {
+    <p class="meta" role="status">Loading referrals…</p>
+  } @else if (state() === 'denied') {
+    <p class="notice error" role="alert">Your account cannot access referrals.</p>
+  } @else if (state() === 'error') {
+    <p class="notice error" role="alert">The pilot could not load referrals. Refresh to try again.</p>
+  } @else {
+    @if (errors().length) {
+      <div class="notice error" role="alert">
+        @for (message of errors(); track $index) {
+          <p>{{ message }}</p>
+        }
+      </div>
+    }
+    @if (notice()) {
+      <p class="notice" role="status">{{ notice() }}</p>
+    }
+
+    @if (overview(); as mine) {
+      <section class="page-section" aria-labelledby="request-heading">
+        <div class="section-header">
+          <h2 id="request-heading">Request a referral</h2>
+          @if (mine.hasCurrentMentor) {
+            <span class="tag" [class.blue]="mine.openCount < mine.openLimit">{{ mine.openCount }} of {{ mine.openLimit }} open</span>
+          }
+        </div>
+        @if (!mine.hasCurrentMentor) {
+          <div class="empty-state grid justify-items-center gap-2 text-center">
+            <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="users" [size]="24" />
+            </span>
+            <h3 class="m-0">No mentor yet</h3>
+            <p class="m-0">You need a current mentor before you can request a referral. You can still save and track opportunities.</p>
+            <a class="tertiary mt-2" routerLink="/opportunities">Browse opportunities</a>
+          </div>
+        } @else {
+          <div class="tile">
+            <div class="mb-5 flex items-start gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="user" />
+              </span>
+              <p class="m-0 text-sm text-ink-2">Your mentor, {{ mine.currentMentorName }}, sees only the posting, its Match
+                Factor, your note, and the resume you attach here. You have {{ mine.openCount }} of {{ mine.openLimit }} open
+                requests.</p>
+            </div>
+            @if (mine.openCount >= mine.openLimit) {
+              <p class="notice info mb-0">Wait for a decision or withdraw a request before sending another.</p>
+            } @else if (!referable().length) {
+              <p class="notice info mb-0">Save an opportunity or confirm your application on the
+                <a routerLink="/opportunities">opportunity board</a> to request a referral for it.</p>
+            } @else {
+              <form #requestForm="ngForm" (ngSubmit)="send(requestForm, resumeInput)">
+                <div class="field">
+                  <label for="referral-opportunity">Opportunity</label>
+                  <select id="referral-opportunity" name="opportunityId" [(ngModel)]="request.opportunityId" required>
+                    <option value="">Select a saved or applied-to opportunity</option>
+                    @for (application of referable(); track application.id) {
+                      <option [value]="application.posting.id">{{ application.posting.title }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="referral-note">Note to your mentor</label>
+                  <textarea id="referral-note" name="note" rows="4" [(ngModel)]="request.note" required maxlength="1000"
+                    aria-describedby="referral-note-help"></textarea>
+                  <p class="field-note" id="referral-note-help">Up to 1,000 characters.</p>
+                </div>
+                <div class="field">
+                  <label for="referral-resume">Resume (PDF or DOCX)</label>
+                  <input #resumeInput id="referral-resume" type="file" accept=".pdf,.docx" required
+                    aria-describedby="referral-resume-help" (change)="chooseResume(resumeInput)">
+                  <p class="field-note" id="referral-resume-help">Up to 5 MB. Stored encrypted and deleted 90 days after the
+                    request closes. You can delete it sooner.</p>
+                </div>
+                <div class="button-row">
+                  <button class="primary" type="submit" [disabled]="busy() || !resume()">Send referral request</button>
+                </div>
+              </form>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="page-section" aria-labelledby="my-requests-heading">
+        <div class="section-header">
+          <h2 id="my-requests-heading">Your referral requests</h2>
+        </div>
+        <ul class="tile-list">
+          @for (item of mine.requests; track item.id) {
+            <li class="tile grid gap-5 p-5 [overflow-wrap:anywhere] sm:p-6" [attr.aria-label]="item.opportunityTitle">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="m-0 text-lg/snug">{{ item.opportunityTitle }}</h3>
+                <span class="tag shrink-0 whitespace-normal" [class]="statusTone(item.status)">{{ statusLabel(item.status) }}</span>
+              </div>
+              <dl class="details text-sm">
+                <dt>Sent to</dt>
+                <dd>{{ item.mentorName }} on {{ item.createdAt | date:'medium' }}</dd>
+                <dt>Mentor access</dt>
+                <dd>@if (item.mentorHasAccess) { Your mentor can see this request. } @else { Your mentor can no longer see it. }</dd>
+                @if (declineReasonLabel(item.declineReason); as reason) {
+                  <dt>Reason</dt>
+                  <dd>{{ reason }}</dd>
+                }
+                <dt>Resume</dt>
+                <dd>
+                  @if (item.attachment.isAvailable) {
+                    Resume attached.
+                    @if (item.attachment.deleteAfter) { It will be deleted on {{ item.attachment.deleteAfter | date:'mediumDate' }}. }
+                  } @else {
+                    Resume deleted {{ item.attachment.deletionReason === 'retention' ? 'after the retention period' : 'by you' }}.
+                  }
+                </dd>
+              </dl>
+              @if (item.status === 'more_info_requested') {
+                <div class="field mb-0 max-w-2xl">
+                  <label [for]="'reply-' + item.id">Your reply</label>
+                  <textarea [id]="'reply-' + item.id" rows="3" maxlength="1000" [(ngModel)]="replies[item.id]"
+                    [name]="'reply-' + item.id"></textarea>
+                </div>
+              }
+              <div class="button-row mt-0 empty:hidden">
+                @if (item.status === 'more_info_requested') {
+                  <button class="primary small" type="button" [disabled]="busy()" (click)="reply(item)">Send reply</button>
+                }
+                @if (item.attachment.isAvailable) {
+                  <a class="tertiary small" [href]="attachmentUrl(item.id)">View your resume</a>
+                  <button class="ghost small" type="button" [disabled]="busy()" (click)="removeResume(item)">Delete resume</button>
+                }
+                @if (isOpen(item.status)) {
+                  <button class="ghost small" type="button" [disabled]="busy()" (click)="withdraw(item)">Withdraw request</button>
+                }
+              </div>
+              <div class="border-t border-line pt-4">
+                <h4 class="mb-3 text-[0.8125rem] font-medium text-ink-2">History</h4>
+                <ng-container [ngTemplateOutlet]="history" [ngTemplateOutletContext]="{ entries: item.history }" />
+              </div>
+            </li>
+          } @empty {
+            <li class="empty-state grid justify-items-center gap-2 text-center">
+              <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="share" [size]="24" />
+              </span>
+              <h3 class="m-0">No referral requests yet</h3>
+              <p class="m-0">You have not requested a referral yet. Choose a saved opportunity above and send your first
+                request.</p>
+            </li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <section class="page-section" aria-labelledby="inbox-heading">
+        <div class="section-header">
+          <h2 id="inbox-heading">Referral requests from your mentees</h2>
+        </div>
+        <ul class="tile-list">
+          @for (item of inbox(); track item.id) {
+            <li class="tile grid gap-5 p-5 [overflow-wrap:anywhere] sm:p-6"
+              [attr.aria-label]="item.menteeName + (item.posting ? ': ' + item.posting.title : '')">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="m-0 text-lg/snug">{{ item.menteeName }}@if (item.posting) {: {{ item.posting.title }}}</h3>
+                <span class="tag shrink-0 whitespace-normal" [class]="statusTone(item.status)">{{ statusLabel(item.status) }}</span>
+              </div>
+
+              <div class="grid items-start gap-5 md:has-[>section]:grid-cols-[minmax(0,3fr)_minmax(14rem,2fr)]">
+                <div class="grid min-w-0 gap-3">
+                  @if (item.posting; as posting) {
+                    <p class="cluster m-0">
+                      <a class="font-medium" [href]="posting.postingUrl" target="_blank" rel="noopener noreferrer">Official posting<span
+                        class="visually-hidden"> (opens in a new tab)</span></a>
+                      @if (posting.isExternal) { <span class="tag teal">External listing</span> }
+                      @if (posting.requisitionId) { <span class="meta">Requisition {{ posting.requisitionId }}</span> }
+                    </p>
+                    @if (posting.description) {
+                      <details>
+                        <summary class="cursor-pointer text-sm font-medium text-brand-ink">Job description</summary>
+                        <p class="mb-0 mt-2 whitespace-pre-wrap text-sm text-ink-2">{{ posting.description }}</p>
+                      </details>
+                    }
+                  } @else {
+                    <p class="meta m-0">This request is closed. The posting, note, and resume are no longer shared with you.</p>
+                  }
+                  @if (item.note) {
+                    <blockquote class="m-0 rounded-lg border-l-[3px] border-line-strong bg-surface-2 px-4 py-3">
+                      <p class="meta mb-1">Note from {{ item.menteeName }}</p>
+                      <q class="block">{{ item.note }}</q>
+                    </blockquote>
+                  }
+                  @if (item.attachment) {
+                    @if (item.attachment.isAvailable) {
+                      <p class="m-0"><a class="font-medium" [href]="attachmentUrl(item.id)">Download resume</a></p>
+                    } @else {
+                      <p class="meta m-0">The mentee deleted the resume for this request.</p>
+                    }
+                  }
+                </div>
+
+                @if (hasMatchFactor(item.matchFactor)) {
+                  <section class="rounded-xl border border-bob/25 bg-bob-soft p-4" [attr.aria-label]="'Match Factor for ' + item.menteeName">
+                    @if (item.matchFactor.status === 'available') {
+                      <p class="mb-2 flex items-center gap-1.5 text-sm text-bob-ink">
+                        <talent-icon name="sparkles" [size]="16" /><strong class="font-semibold">Bob Match Factor: {{ item.matchFactor.percentage }}%</strong>
+                      </p>
+                      <span class="mb-4 block h-2 overflow-hidden rounded-full bg-surface" aria-hidden="true">
+                        <span class="block h-full rounded-full bg-bob" [style.width.%]="item.matchFactor.percentage"></span>
+                      </span>
+                      <dl class="m-0 grid gap-0.5 text-sm">
+                        @if (item.matchFactor.matched.length) { <dt class="text-ink-2">Matched</dt><dd class="mb-2">{{ item.matchFactor.matched.join(', ') }}</dd> }
+                        @if (item.matchFactor.partial.length) { <dt class="text-ink-2">Partially matched</dt><dd class="mb-2">{{ item.matchFactor.partial.join(', ') }}</dd> }
+                        @if (item.matchFactor.missing.length) { <dt class="text-ink-2">Missing</dt><dd class="mb-2">{{ item.matchFactor.missing.join(', ') }}</dd> }
+                        @if (item.matchFactor.unverified.length) { <dt class="text-ink-2">Not verified</dt><dd class="mb-2">{{ item.matchFactor.unverified.join(', ') }}</dd> }
+                      </dl>
+                    } @else {
+                      <p class="meta m-0 flex items-center gap-1.5"><talent-icon name="sparkles" [size]="16" class="text-bob-ink" />Match Factor unavailable when the request was sent.</p>
+                    }
+                  </section>
+                }
+              </div>
+
+              @if (isOpen(item.status)) {
+                <div class="grid gap-5 border-t border-line pt-5">
+                  @if (item.status === 'pending' || item.status === 'approved') {
+                    <div class="button-row mt-0">
+                      @if (item.status === 'pending') {
+                        <button class="primary small" type="button" [disabled]="busy()" (click)="approve(item)">Approve</button>
+                      }
+                      <button [class]="item.status === 'approved' ? 'primary small' : 'secondary small'" type="button"
+                        [disabled]="busy()" (click)="recordSubmission(item)">Record referral submitted</button>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+                      <div class="field mb-0 flex-[1_1_18rem]">
+                        <label [for]="'question-' + item.id">Question for your mentee</label>
+                        <textarea [id]="'question-' + item.id" rows="2" maxlength="1000" [(ngModel)]="questions[item.id]"
+                          [name]="'question-' + item.id"></textarea>
+                      </div>
+                      <button class="tertiary small" type="button" [disabled]="busy()" (click)="askForInformation(item)">
+                        Request more information</button>
+                    </div>
+                  }
+                  <details>
+                    <summary class="cursor-pointer text-sm font-medium text-brand-ink">Decline this request</summary>
+                    <div class="field-row mt-4">
+                      <div class="field">
+                        <label [for]="'decline-reason-' + item.id">Decline reason (optional)</label>
+                        <select [id]="'decline-reason-' + item.id" [name]="'decline-reason-' + item.id"
+                          [(ngModel)]="declineFor(item.id).reason">
+                          <option value="">No reason</option>
+                          @for (option of declineReasons; track option.value) {
+                            <option [value]="option.value">{{ option.label }}</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label [for]="'decline-message-' + item.id">Encouraging message (optional)</label>
+                        <textarea [id]="'decline-message-' + item.id" rows="2" maxlength="1000"
+                          [(ngModel)]="declineFor(item.id).message" [name]="'decline-message-' + item.id"></textarea>
+                      </div>
+                    </div>
+                    <div class="button-row mt-0">
+                      <button class="danger small" type="button" [disabled]="busy()" (click)="decline(item)">Decline</button>
+                    </div>
+                  </details>
+                </div>
+              }
+
+              <div class="border-t border-line pt-4">
+                <h4 class="mb-3 text-[0.8125rem] font-medium text-ink-2">History</h4>
+                <ng-container [ngTemplateOutlet]="history" [ngTemplateOutletContext]="{ entries: item.history }" />
+              </div>
+            </li>
+          } @empty {
+            <li class="empty-state grid justify-items-center gap-2 text-center">
+              <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="inbox" [size]="24" />
+              </span>
+              <h3 class="m-0">No referral requests yet</h3>
+              <p class="m-0">When a mentee asks you for a referral, it appears here with the posting, their note, and Bob's
+                Match Factor.</p>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</section>
+
+<ng-template #history let-entries="entries">
+  <ol class="m-0 list-none p-0" aria-label="Referral history">
+    @for (entry of entries; track $index) {
+      <li class="relative m-0 flex flex-wrap gap-x-3 pb-4 pl-7 text-sm last:pb-0
+        before:absolute before:left-0 before:top-1 before:size-3 before:rounded-full before:border-2 before:border-brand before:bg-surface
+        after:absolute after:bottom-0 after:left-[5px] after:top-5 after:w-0.5 after:rounded-full after:bg-line last:before:bg-brand last:after:hidden">
+        <strong class="font-semibold">{{ eventLabel(entry) }}</strong>
+        <time class="meta" [attr.datetime]="entry.occurredAt">{{ entry.occurredAt | date:'medium' }}</time>
+        @if (entry.message && entry.event !== 'attachment_deleted') {
+          <q class="mt-1 basis-full rounded-lg bg-surface-2 px-3 py-2 text-ink-2">{{ entry.message }}</q>
+        }
+      </li>
+    }
+  </ol>
+</ng-template>

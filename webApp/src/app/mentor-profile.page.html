@@ -1,0 +1,170 @@
+<section class="page">
+  @if (state() === 'loading') {
+    <p class="meta" role="status">Loading your mentor profile…</p>
+  } @else if (state() === 'denied') {
+    <header class="page-header">
+      <h1>Access denied</h1>
+      <p class="page-description">Only mentors can edit a mentor profile.</p>
+    </header>
+  } @else if (state() === 'error') {
+    <p class="notice error" role="alert">The pilot could not load your mentor profile.</p>
+    <div class="button-row">
+      <button class="secondary" type="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <header class="page-header">
+      <h1>Mentor profile</h1>
+      <p class="page-description">Tell Bob about your background and how many mentees you can take. Use professional
+        information only and keep personal contact details out of these fields.</p>
+    </header>
+
+    <section class="page-section" aria-labelledby="status-heading">
+      <h2 id="status-heading" class="visually-hidden">Matching status</h2>
+      @if (profile(); as current) {
+        <dl class="stat-grid">
+          <div class="stat">
+            <dt class="stat-label">Matching status</dt>
+            <dd class="stat-value m-0"><span class="tag min-h-8 px-3 text-sm" [class]="statusTag()">{{ current.status }}</span></dd>
+          </div>
+          <div class="stat">
+            <dt class="stat-label">Current mentees</dt>
+            <dd class="stat-value m-0">{{ current.currentMenteeCount }}</dd>
+          </div>
+          <div class="stat">
+            <dt class="stat-label">Open slots</dt>
+            <dd class="stat-value m-0">{{ current.availableSlots }}</dd>
+          </div>
+        </dl>
+      } @else {
+        <div class="empty-state flex flex-col gap-4 py-8 sm:flex-row sm:items-start">
+          <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+            <talent-icon name="user" [size]="22" />
+          </span>
+          <div>
+            <h3 class="mb-1">Bob cannot recommend you yet</h3>
+            <p>You have not saved a profile yet. Fill in the form below and save it so Bob can recommend you to students.</p>
+          </div>
+        </div>
+      }
+    </section>
+
+    <div class="mt-8 max-w-4xl [overflow-wrap:anywhere] [&:not(:has(section))]:hidden">
+      <talent-mentor-participation (changed)="refresh()" />
+      <talent-mentor-handovers />
+    </div>
+
+    <section class="page-section max-w-4xl" aria-labelledby="profile-heading">
+      <div class="section-header"><h2 id="profile-heading">Your details</h2></div>
+      @if (saved()) {
+        <p class="notice" role="status">Profile saved.</p>
+      }
+      @if (errors().length) {
+        <div class="notice error" role="alert">
+          @for (message of errors(); track $index) {
+            <p>{{ message }}</p>
+          }
+        </div>
+      }
+      <form class="tile" #profileForm="ngForm" (ngSubmit)="save(profileForm)">
+        <fieldset class="m-0 p-0" [disabled]="saving()">
+          <legend class="float-left mb-5 w-full text-base">Participation</legend>
+          <div class="field-row clear-both">
+            <div class="field">
+              <label for="participation">Participating</label>
+              <select id="participation" name="participation" [(ngModel)]="participation" required>
+                <option value="" disabled>Choose yes or no</option>
+                <option value="yes">Yes, I am available for new assignments</option>
+                <option value="no">No, I am not available for new assignments</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="capacity">Mentee capacity</label>
+              <select id="capacity" name="capacity" [(ngModel)]="capacity" required>
+                <option value="" disabled>Choose one or two</option>
+                <option value="1">1 mentee</option>
+                <option value="2">2 mentees</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="m-0 mt-2 border-t border-line pt-6" [disabled]="saving()">
+          <legend class="float-left mb-5 w-full text-base">Professional background</legend>
+          <div class="clear-both field-row">
+            <div class="field">
+              <label for="business-unit">Business unit</label>
+              <input id="business-unit" name="businessUnit" [(ngModel)]="businessUnit" maxlength="160" required>
+            </div>
+            <div class="field">
+              <label for="primary-major">Primary major</label>
+              <input id="primary-major" name="primaryMajor" [(ngModel)]="primaryMajor" maxlength="160" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="background">Professional background</label>
+            <textarea id="background" name="professionalBackground" [(ngModel)]="professionalBackground"
+              rows="4" maxlength="2000" aria-describedby="background-help"></textarea>
+            <p id="background-help" class="field-note">Describe roles, projects, and certifications relevant to mentoring.</p>
+          </div>
+          <div class="field">
+            <label for="experience">Years of professional experience</label>
+            <input id="experience" name="yearsOfExperience" type="number" min="0" max="60" step="1"
+              [(ngModel)]="yearsOfExperience">
+          </div>
+          <div class="field">
+            <label for="skills">Skills</label>
+            <textarea id="skills" name="skills" [(ngModel)]="skills" rows="3" maxlength="5050"
+              aria-describedby="skills-help"></textarea>
+            <p id="skills-help" class="field-note">Separate up to 50 skills with commas or new lines. Unrecognized terms are saved for review.</p>
+            @if (reviewSkills().length) {
+              <ul class="m-0 grid list-none gap-1 p-0">
+                @for (skill of reviewSkills(); track skill.label) {
+                  <li class="m-0 flex flex-wrap items-center gap-2"><span class="tag yellow">Needs review</span> <span class="field-note">{{ skill.label }} needs review.</span></li>
+                }
+              </ul>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="m-0 mt-2 border-t border-line pt-6" [disabled]="saving()">
+          <legend class="float-left mb-5 w-full text-base">Mentoring goals and preferences</legend>
+          <div class="clear-both field">
+            <label for="disciplines">Disciplines to mentor</label>
+            <input id="disciplines" name="mentoringDisciplines" [(ngModel)]="mentoringDisciplines" maxlength="500" required>
+          </div>
+          <div class="field">
+            <label for="goals">Mentoring goals</label>
+            <textarea id="goals" name="mentoringGoals" [(ngModel)]="mentoringGoals" rows="3" maxlength="2000"></textarea>
+          </div>
+          <div class="field">
+            <label for="interests">Interests</label>
+            <textarea id="interests" name="interests" [(ngModel)]="interests" rows="3" maxlength="2000"></textarea>
+          </div>
+          <div class="field">
+            <label for="preferences">Mentoring preferences</label>
+            <textarea id="preferences" name="preferences" [(ngModel)]="preferences" rows="3" maxlength="2000"
+              aria-describedby="preferences-help"></textarea>
+            <p id="preferences-help" class="field-note">For example, preferred student groups or in-person and virtual mentoring.</p>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="location">Location</label>
+              <input id="location" name="location" [(ngModel)]="location" maxlength="160"
+                aria-describedby="location-help">
+              <p id="location-help" class="field-note">City, state, or region.</p>
+            </div>
+            <div class="field">
+              <label for="availability">Scheduling availability</label>
+              <input id="availability" name="schedulingAvailability" [(ngModel)]="schedulingAvailability" maxlength="500">
+            </div>
+          </div>
+        </fieldset>
+        <div class="button-row">
+          <button class="primary" type="submit" [disabled]="profileForm.invalid || saving()">
+            {{ saving() ? 'Saving profile…' : 'Save profile' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+</section>

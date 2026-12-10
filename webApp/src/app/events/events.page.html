@@ -1,0 +1,120 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Upcoming events</h1>
+    <p class="page-description">Register for workshops and sessions. For in-person events, show your check-in QR code at the door.</p>
+  </header>
+
+  @if (messages().length) {
+    <div class="notice error" role="alert">
+      @for (message of messages(); track $index) { <p>{{ message }}</p> }
+    </div>
+  }
+
+  <p class="notice empty:hidden" role="status">{{ status() }}</p>
+
+  @if (events(); as upcoming) {
+    @if (upcoming.length) {
+      <ul class="tile-list items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr))]">
+        @for (event of upcoming; track event.id) {
+          <li>
+            <article class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 wrap-anywhere sm:flex-row sm:gap-5 sm:p-6">
+              <div class="flex items-baseline gap-1.5 self-start rounded-lg bg-brand-soft px-3 py-1 text-brand-ink tabular-nums sm:w-16 sm:flex-col sm:items-center sm:gap-0 sm:py-2.5"
+                aria-hidden="true">
+                <span class="text-xs font-medium">{{ event.startsAt | date:'MMM' }}</span>
+                <span class="text-xl/tight font-semibold tracking-[-0.02em] sm:text-[1.75rem]/tight">{{ event.startsAt | date:'d' }}</span>
+              </div>
+              <div class="grid min-w-0 flex-1 content-start gap-2">
+                <div class="flex flex-wrap gap-x-2 gap-y-1">
+                  <span class="tag teal">{{ formatTag(event.format) }}</span>
+                  @switch (event.registrationStatus) {
+                    @case ('Registered') { <span class="tag green" role="status">Registered</span> }
+                    @case ('Waitlisted') { <span class="tag yellow">On waitlist</span> }
+                    @case ('Cancelled') { <span class="tag" role="status">Registration cancelled</span> }
+                    @default {
+                      @if (registrationOpen(event)) {
+                        <span class="tag blue">Registration open</span>
+                      } @else {
+                        <span class="tag">Registration closed</span>
+                      }
+                    }
+                  }
+                </div>
+                <h2 class="m-0 text-lg/snug">{{ event.title }}</h2>
+                <p class="m-0 flex items-start gap-1.5 text-sm/snug text-ink-2">
+                  <talent-icon name="clock" [size]="16" class="mt-0.5 text-ink-3" />
+                  <span>
+                    {{ event.startsAt | date:'EEE, MMM d, y, h:mm a' }} – {{ event.endsAt | date:(sameDay(event) ? 'h:mm a' : 'EEE, MMM d, y, h:mm a') }}
+                    <span class="visually-hidden">({{ formatLabel(event.format) }})</span>
+                  </span>
+                </p>
+                <p class="m-0 whitespace-pre-wrap text-ink-2">{{ event.description }}</p>
+
+                @if (event.registrationStatus === 'Registered') {
+                  @if (event.format === 'Hybrid') {
+                    <p class="m-0 text-sm font-semibold">Attending {{ event.attendanceFormat === 'Virtual' ? 'virtually' : 'in person' }}</p>
+                  }
+                  @if (showsCheckInPass(event) || registrationOpen(event)) {
+                    <div class="button-row mt-2">
+                      @if (showsCheckInPass(event)) {
+                        <button type="button" class="primary" [disabled]="busy() && !passes()[event.id]"
+                          [attr.aria-expanded]="!!passes()[event.id]" (click)="toggleCheckInPass(event)">
+                          <talent-icon name="qr-code" [size]="18" />
+                          {{ passes()[event.id] ? 'Hide check-in QR' : 'Show check-in QR' }}
+                        </button>
+                      }
+                      @if (registrationOpen(event)) {
+                        <button type="button" class="ghost" [disabled]="busy()" (click)="withdraw(event)">Cancel registration</button>
+                      }
+                    </div>
+                  }
+                  @if (passes()[event.id]; as token) {
+                    <figure class="m-0 mt-2 grid justify-items-center gap-4 rounded-xl border border-line bg-surface-2 p-4 text-center sm:p-5">
+                      <talent-check-in-qr class="w-full max-w-72" [token]="token" />
+                      <figcaption class="grid max-w-80 gap-1 text-sm/snug text-ink-2">
+                        <span class="text-base text-ink">Reference <strong class="mono text-lg tracking-[0.05em]">{{ reference(event) }}</strong></span>
+                        Show this code to event staff when you arrive. Turn your screen brightness up if it does not scan.
+                      </figcaption>
+                    </figure>
+                  }
+                } @else if (event.registrationStatus === 'Waitlisted') {
+                  <p class="m-0 text-sm font-semibold text-warning-ink" role="status">
+                    Waitlisted: number {{ event.waitlistPosition }} for {{ attendanceLabel(event.attendanceFormat) }} places
+                  </p>
+                  <p class="field-note">You will be registered and notified if a place opens.</p>
+                  @if (registrationOpen(event)) {
+                    <div class="button-row mt-2">
+                      <button type="button" class="ghost" [disabled]="busy()" (click)="withdraw(event)">Leave waitlist</button>
+                    </div>
+                  }
+                } @else if (event.registrationStatus !== 'Cancelled' && registrationOpen(event)) {
+                  @for (format of attendanceFormats(event); track format) {
+                    @if (availability(event, format); as seats) {
+                      <p class="m-0 text-sm" [class.text-ink-2]="seatsLeft(event, format) === 0" [class.font-semibold]="seatsLeft(event, format) !== 0">{{ seats }}</p>
+                    }
+                  }
+                  <div class="button-row mt-2">
+                    @for (format of attendanceFormats(event); track format; let first = $first) {
+                      <button type="button" [class]="first ? 'primary' : 'tertiary'" [disabled]="busy()" (click)="register(event, format)">
+                        {{ registerLabel(event, format) }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="empty-state grid justify-items-start gap-3">
+        <span class="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+          <talent-icon name="calendar" [size]="24" />
+        </span>
+        <h2 class="m-0 text-lg">No upcoming events</h2>
+        <p class="m-0">New workshops and sessions appear here as soon as the program publishes them. Check back later, or watch your notifications.</p>
+      </div>
+    }
+  } @else if (!messages().length) {
+    <p class="meta" role="status">Loading events…</p>
+  }
+</section>

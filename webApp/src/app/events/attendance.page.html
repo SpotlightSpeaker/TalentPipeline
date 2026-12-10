@@ -1,0 +1,109 @@
+<section class="page">
+  <header class="page-header">
+    <p class="eyebrow"><a routerLink="/events/manage">All events</a> / Record attendance</p>
+    @if (roster(); as current) {
+      <h1>{{ current.eventTitle }}</h1>
+      <p class="page-description">
+        {{ event()?.format === 'Virtual' ? 'Virtual event' : 'In-person event' }} ·
+        Check-in window {{ current.opensAt | date:'medium' }} – {{ current.closesAt | date:'medium' }}
+      </p>
+    } @else {
+      <h1>Record attendance</h1>
+    }
+  </header>
+
+  @if (messages().length) {
+    <div class="notice error" role="alert">
+      @for (message of messages(); track $index) { <p>{{ message }}</p> }
+    </div>
+  }
+  <p class="notice empty:hidden" role="status">{{ status() }}</p>
+
+  @if (roster(); as current) {
+    <div class="stat-grid mb-8 grid-cols-3 gap-3 *:p-4 sm:gap-4 sm:*:p-5">
+      <div class="stat"><span class="stat-label">Registered</span><span class="stat-value">{{ current.attendees.length }}</span></div>
+      <div class="stat">
+        <span class="stat-label">Recorded</span><span class="stat-value">{{ recordedCount() }}</span>
+        <span class="mt-3 block h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+          <span class="block h-full rounded-full bg-brand" [style.width.%]="recordedPercent()"></span>
+        </span>
+      </div>
+      <div class="stat"><span class="stat-label">Not yet recorded</span><span class="stat-value">{{ current.attendees.length - recordedCount() }}</span></div>
+    </div>
+
+    <div class="grid items-start gap-8 *:only:col-span-full lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      @if (event()?.format === 'InPerson') {
+        <section class="page-section mt-0" aria-labelledby="scan-heading">
+          <form class="tile p-5 sm:p-6" (ngSubmit)="recordScan()">
+            <div class="mb-5 flex items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="qr-code" />
+              </span>
+              <h2 class="m-0" id="scan-heading">Scan a check-in code</h2>
+            </div>
+            <div class="field">
+              <label for="scanned-code">Scanned code</label>
+              <input #scanField id="scanned-code" class="mono" name="scannedCode" [(ngModel)]="scannedCode" autocomplete="off"
+                spellcheck="false" maxlength="256" aria-describedby="scanned-code-note">
+              <p class="field-note" id="scanned-code-note">
+                Scan the attendee's QR code with a keyboard scanner, or paste the code, then press Enter.
+              </p>
+            </div>
+            <div class="button-row">
+              <button type="submit" class="primary">Record scan</button>
+            </div>
+          </form>
+        </section>
+      }
+
+      <section class="page-section mt-0" aria-labelledby="roster-heading">
+        <div class="section-header">
+          <h2 id="roster-heading">Registered attendees</h2>
+          <span class="meta">{{ recordedCount() }} of {{ current.attendees.length }} recorded.</span>
+        </div>
+        <p class="field-note mb-4">
+          @if (event()?.format === 'InPerson') {
+            Record someone manually when their code cannot be scanned; match the reference shown under their QR code.
+          } @else {
+            Record virtual attendance from the session's participant list.
+          }
+        </p>
+        @if (current.attendees.length) {
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th scope="col">Attendee</th><th scope="col">Reference</th><th scope="col">Attendance</th></tr>
+              </thead>
+              <tbody>
+                @for (attendee of current.attendees; track attendee.registrationId) {
+                  <tr>
+                    <td class="align-middle font-medium wrap-anywhere">{{ attendeeName(attendee) }}</td>
+                    <td class="mono whitespace-nowrap align-middle text-ink-2">{{ reference(attendee) }}</td>
+                    <td class="align-middle">
+                      @if (attendee.recordedAt) {
+                        <span class="tag green">Recorded {{ attendee.recordedAt | date:'shortTime' }}</span>
+                      } @else {
+                        <button type="button" class="tertiary small" [disabled]="busy()" (click)="recordManual(attendee)"
+                          [attr.aria-label]="(attendee.modality === 'Virtual' ? 'Record virtual attendance for ' : 'Record in-person attendance for ') + attendeeName(attendee)">
+                          {{ attendee.modality === 'Virtual' ? 'Record virtual attendance' : 'Record manually' }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="empty-state grid justify-items-start gap-3">
+            <span class="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="users" [size]="24" />
+            </span>
+            <h3 class="m-0 text-lg">No one is registered yet</h3>
+            <p class="m-0">Attendees appear here as soon as they register for the event.</p>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</section>

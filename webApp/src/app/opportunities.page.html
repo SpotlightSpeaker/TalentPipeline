@@ -1,0 +1,542 @@
+<section class="page">
+  <header class="page-header page-header-row">
+    <div>
+      <h1>{{ administrator() ? 'Manage opportunities' : 'Opportunities' }}</h1>
+      <p class="page-description">
+        @if (administrator()) {
+          Publish program opportunities, keep their details current, and close them when hiring ends.
+        } @else {
+          Browse program opportunities, see how well each one fits your approved skills, and track where you applied.
+        }
+      </p>
+    </div>
+    @if (state() === 'ready' && !administrator()) {
+      <div class="page-actions">
+        <a class="tertiary" href="#application-tracker-heading">View your application tracker</a>
+      </div>
+    }
+  </header>
+
+  @if (state() === 'loading') {
+    <p class="meta" role="status">Loading opportunities…</p>
+  } @else if (state() === 'denied') {
+    <p class="notice error" role="alert">Your account cannot access the opportunity board.</p>
+  } @else if (state() === 'error') {
+    <p class="notice error" role="alert">The pilot could not load opportunities. Refresh to try again.</p>
+  } @else {
+    @if (errors().length) {
+      <div class="notice error" role="alert">
+        @for (message of errors(); track $index) {
+          <p>{{ message }}</p>
+        }
+      </div>
+    }
+    @if (notice()) {
+      <p class="notice" role="status">{{ notice() }}</p>
+    }
+
+    @if (administrator()) {
+      <section class="page-section" aria-labelledby="publisher-heading">
+        <div class="section-header">
+          <h2 id="publisher-heading">{{ editing() ? 'Edit posting' : 'Publish a program opportunity' }}</h2>
+          @if (editing()) { <span class="tag blue">Editing</span> }
+        </div>
+        <form class="tile" #publisher="ngForm" (ngSubmit)="publish(publisher)">
+          <div class="field-row">
+            <div class="field">
+              <label for="posting-title">Title</label>
+              <input id="posting-title" name="title" [(ngModel)]="posting.title" required maxlength="180">
+            </div>
+            <div class="field">
+              <label for="posting-type">Opportunity type</label>
+              <select id="posting-type" name="type" [(ngModel)]="posting.type" required>
+                <option value="">Select a type</option>
+                @for (type of types; track type.value) {
+                  <option [value]="type.value">{{ type.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="posting-url">Official posting link</label>
+            <input id="posting-url" type="url" name="postingUrl" [(ngModel)]="posting.postingUrl" required maxlength="2048"
+              aria-describedby="posting-url-note">
+            <p class="field-note" id="posting-url-note">Use an HTTPS link on an approved careers domain.</p>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="posting-business-unit">Business unit</label>
+              <input id="posting-business-unit" name="businessUnit" [(ngModel)]="posting.businessUnit" maxlength="160">
+            </div>
+            <div class="field">
+              <label for="posting-requisition">Requisition ID</label>
+              <input id="posting-requisition" name="requisitionId" [(ngModel)]="posting.requisitionId" maxlength="100">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="posting-location">Location</label>
+              <input id="posting-location" name="location" [(ngModel)]="posting.location" maxlength="160">
+            </div>
+            <div class="field">
+              <label for="posting-work-mode">Work mode</label>
+              <select id="posting-work-mode" name="workMode" [(ngModel)]="posting.workMode">
+                <option value="">Select a work mode</option>
+                @for (mode of workModes; track mode.value) {
+                  <option [value]="mode.value">{{ mode.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="posting-term">Term</label>
+              <input id="posting-term" name="term" [(ngModel)]="posting.term" maxlength="80">
+            </div>
+            <div class="field">
+              <label for="posting-deadline">Application deadline</label>
+              <input id="posting-deadline" type="date" name="deadline" [(ngModel)]="posting.deadline">
+            </div>
+          </div>
+          <div class="field">
+            <label for="posting-tags">Interest tags</label>
+            <input id="posting-tags" name="interestTags" [(ngModel)]="posting.interestTags" aria-describedby="posting-lists-note">
+          </div>
+          <div class="field-row">
+            <div class="field mb-2">
+              <label for="posting-required">Required qualifications</label>
+              <textarea id="posting-required" name="requiredQualifications" [(ngModel)]="posting.requiredQualifications" rows="2"
+                aria-describedby="posting-lists-note"></textarea>
+            </div>
+            <div class="field mb-2">
+              <label for="posting-preferred">Preferred qualifications</label>
+              <textarea id="posting-preferred" name="preferredQualifications" [(ngModel)]="posting.preferredQualifications" rows="2"
+                aria-describedby="posting-lists-note"></textarea>
+            </div>
+          </div>
+          <p class="field-note mb-5" id="posting-lists-note">Separate tags and qualifications with commas.</p>
+          <div class="field">
+            <label for="posting-description">Job description</label>
+            <textarea id="posting-description" name="description" [(ngModel)]="posting.description" rows="4" maxlength="12000"></textarea>
+          </div>
+          <div class="button-row">
+            <button class="primary" type="submit" [disabled]="publisher.invalid || busy()">
+              {{ editing() ? 'Save changes' : 'Publish opportunity' }}
+            </button>
+            @if (editing()) {
+              <button class="ghost" type="button" [disabled]="busy()" (click)="cancelEdit()">Cancel edit</button>
+            }
+          </div>
+        </form>
+      </section>
+    } @else {
+      <section class="page-section" aria-labelledby="private-posting-heading">
+        <div class="section-header">
+          <h2 id="private-posting-heading">Add a posting you found</h2>
+          <p class="meta m-0">{{ privateCount() }} of {{ privateLimit }} private postings saved. Only you can see them.</p>
+        </div>
+        <div class="tile">
+          @if (privateCount() >= privateLimit) {
+            <p class="m-0">You have saved the most private postings the pilot allows.</p>
+          } @else if (!draft()) {
+            <form #extractor="ngForm" (ngSubmit)="extractRequirements(extractor)">
+              <p class="mb-5 text-sm text-ink-2">Paste a job description from another careers site. Bob reads its
+                qualifications so you can compare it with your profile.</p>
+              <div class="field">
+                <label for="private-url">Posting link</label>
+                <input id="private-url" type="url" name="postingUrl" [(ngModel)]="privatePosting.postingUrl" required
+                  maxlength="2048" pattern="https://.+" aria-describedby="private-url-note">
+                <p class="field-note" id="private-url-note">Use the HTTPS link where you found the posting.</p>
+              </div>
+              <div class="field">
+                <label for="private-description">Pasted job description</label>
+                <textarea id="private-description" name="description" [(ngModel)]="privatePosting.description" rows="6"
+                  required maxlength="12000"></textarea>
+              </div>
+              <div class="button-row">
+                <button class="primary" type="submit" [disabled]="extractor.invalid || busy()">
+                  <talent-icon name="sparkles" [size]="18" />Extract requirements
+                </button>
+              </div>
+            </form>
+          } @else {
+            @let review = draft()!;
+            <form #saver="ngForm" (ngSubmit)="savePrivatePosting(saver)">
+              <div class="mb-6 rounded-xl border border-bob/25 bg-bob-soft p-4 sm:p-5">
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p class="m-0 flex items-center gap-2 text-sm font-semibold text-bob-ink">
+                    <talent-icon name="sparkles" [size]="18" />Extracted by Bob
+                  </p>
+                  @if (review.isExternal) {
+                    <span class="tag teal">External listing</span>
+                  }
+                </div>
+                <p class="mb-5 text-sm text-ink-2">Bob found these qualifications in the description. Remove, move, or add
+                  qualifications so they match the posting, then confirm them.</p>
+                <div class="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
+                  @for (priority of priorities; track priority) {
+                    <div class="min-w-0">
+                      <h3 class="mb-2 text-sm">{{ priority === 'required' ? 'Required qualifications' : 'Preferred qualifications' }}</h3>
+                      <ul class="m-0 grid list-none gap-2 p-0"
+                        [attr.aria-label]="(priority === 'required' ? 'Required' : 'Preferred') + ' qualifications to confirm'">
+                        @for (skill of draftLabels(priority); track skill.label) {
+                          <li class="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line bg-surface py-1.5 pl-3 pr-1.5 [overflow-wrap:anywhere]">
+                            <span class="grid min-w-0">
+                              <span class="text-sm font-medium">{{ skill.label }}</span>
+                              @if (skill.needsReview) {
+                                <span class="meta text-warning-ink">Not in the shared vocabulary. Check the spelling.</span>
+                              }
+                            </span>
+                            <span class="flex flex-wrap">
+                              <button class="ghost small" type="button" (click)="moveQualification(skill.label)"
+                                [attr.aria-label]="'Move ' + skill.label + ' to ' + (priority === 'required' ? 'preferred' : 'required')">
+                                Move to {{ priority === 'required' ? 'preferred' : 'required' }}
+                              </button>
+                              <button class="ghost small" type="button" (click)="removeQualification(skill.label)"
+                                [attr.aria-label]="'Remove ' + skill.label">Remove</button>
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                      @if (!draftLabels(priority).length) {
+                        <p class="meta m-0 rounded-lg border border-dashed border-line-strong px-3 py-2">None</p>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+              <div class="mb-6 flex flex-wrap items-end gap-x-4 gap-y-3">
+                <div class="field mb-0 flex-[1_1_14rem]">
+                  <label for="new-qualification">Add a qualification</label>
+                  <input id="new-qualification" name="newQualification" [(ngModel)]="newQualification.label" maxlength="150"
+                    list="qualification-vocabulary" (keydown.enter)="addQualification($event)">
+                  <datalist id="qualification-vocabulary">
+                    @for (term of vocabulary(); track term) {
+                      <option [value]="term"></option>
+                    }
+                  </datalist>
+                </div>
+                <div class="field mb-0 flex-[1_1_10rem]">
+                  <label for="new-qualification-priority">Qualification priority</label>
+                  <select id="new-qualification-priority" name="newQualificationPriority" [(ngModel)]="newQualification.priority">
+                    <option value="required">Required</option>
+                    <option value="preferred">Preferred</option>
+                  </select>
+                </div>
+                <button class="tertiary" type="button" (click)="addQualification()">Add qualification</button>
+              </div>
+              <h3 class="mb-4 border-t border-line pt-6">Posting details</h3>
+              <div class="field-row">
+                <div class="field">
+                  <label for="private-title">Title</label>
+                  <input id="private-title" name="title" [(ngModel)]="privatePosting.title" required maxlength="180">
+                </div>
+                <div class="field">
+                  <label for="private-type">Opportunity type</label>
+                  <select id="private-type" name="type" [(ngModel)]="privatePosting.type" required>
+                    <option value="">Select a type</option>
+                    @for (type of types; track type.value) {
+                      <option [value]="type.value">{{ type.label }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="private-location">Location</label>
+                  <input id="private-location" name="location" [(ngModel)]="privatePosting.location" maxlength="160">
+                </div>
+                <div class="field">
+                  <label for="private-deadline">Application deadline</label>
+                  <input id="private-deadline" type="date" name="deadline" [(ngModel)]="privatePosting.deadline">
+                </div>
+                <div class="field">
+                  <label for="private-requisition">Requisition ID</label>
+                  <input id="private-requisition" name="requisitionId" [(ngModel)]="privatePosting.requisitionId" maxlength="100">
+                </div>
+              </div>
+              <div class="button-row">
+                <button class="primary" type="submit" [disabled]="saver.invalid || busy()">Confirm and save posting</button>
+                <button class="ghost" type="button" [disabled]="busy()" (click)="discardDraft()">Discard</button>
+              </div>
+            </form>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="page-section" aria-labelledby="opportunities-board-heading">
+      <div class="section-header">
+        <h2 id="opportunities-board-heading">Opportunity board</h2>
+        <p class="meta m-0">{{ postings().length }} {{ postings().length === 1 ? 'posting' : 'postings' }}</p>
+      </div>
+      <form class="tile mb-5 p-5" (ngSubmit)="search()">
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="field mb-0 flex-[1_1_16rem]">
+            <label for="opportunities-search">Search opportunities</label>
+            <input id="opportunities-search" type="search" name="search" [(ngModel)]="filters.search">
+          </div>
+          <button class="primary" type="submit" [disabled]="busy()">Search</button>
+        </div>
+        <div class="mt-5 grid gap-4 border-t border-line pt-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr))]">
+          <div class="field mb-0">
+            <label for="filter-type">Filter by opportunity type</label>
+            <select id="filter-type" name="type" [(ngModel)]="filters.type">
+              <option value="">All types</option>
+              @for (type of types; track type.value) {
+                <option [value]="type.value">{{ type.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field mb-0">
+            <label for="filter-work-mode">Filter by work mode</label>
+            <select id="filter-work-mode" name="workMode" [(ngModel)]="filters.workMode">
+              <option value="">All work modes</option>
+              @for (mode of workModes; track mode.value) {
+                <option [value]="mode.value">{{ mode.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field mb-0">
+            <label for="filter-location">Filter by location</label>
+            <input id="filter-location" name="location" [(ngModel)]="filters.location">
+          </div>
+          <div class="field mb-0">
+            <label for="filter-term">Filter by term</label>
+            <input id="filter-term" name="term" [(ngModel)]="filters.term">
+          </div>
+          <div class="field mb-0">
+            <label for="filter-interest">Filter by interest tag</label>
+            <input id="filter-interest" name="interestTag" [(ngModel)]="filters.interestTag">
+          </div>
+          <div class="field mb-0">
+            <label for="filter-deadline">Deadline on or before</label>
+            <input id="filter-deadline" type="date" name="deadlineBefore" [(ngModel)]="filters.deadlineBefore">
+          </div>
+          <div class="field mb-0">
+            <label for="opportunities-sort">Sort postings</label>
+            <select id="opportunities-sort" name="sort" [(ngModel)]="filters.sort">
+              <option value="newest">Newest first</option>
+              <option value="deadline">Earliest deadline first</option>
+            </select>
+          </div>
+        </div>
+      </form>
+
+      <div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
+        @for (posting of postings(); track posting.id) {
+          <article class="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-5 [overflow-wrap:anywhere] sm:p-6">
+            <div class="flex gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="briefcase" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="mb-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <p class="m-0 text-sm text-ink-3">{{ posting.businessUnit || (posting.source === 'private' ? 'Your saved posting' : 'IBM') }}</p>
+                  <span class="tag" [class]="statusTone(posting)">{{ postingStatus(posting) }}</span>
+                </div>
+                <h3 class="m-0 text-lg/snug">{{ posting.title }}</h3>
+              </div>
+            </div>
+
+            <p class="cluster m-0 gap-1.5">
+              <span class="tag whitespace-normal">{{ typeLabel(posting.type) }}</span>
+              @if (posting.source === 'private') { <span class="tag purple whitespace-normal">Private to you</span> }
+              @if (posting.isExternal) { <span class="tag teal whitespace-normal">External listing</span> }
+              @for (interest of posting.interestTags; track interest) {
+                <span class="tag blue whitespace-normal">{{ interest }}</span>
+              }
+            </p>
+
+            @if (!administrator()) {
+              @let factor = matchFactors().get(posting.id);
+              <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-bob/25 bg-bob-soft px-4 py-3">
+                @if (factor) {
+                  <section class="min-w-0 basis-full" [attr.aria-labelledby]="'match-factor-' + posting.id">
+                    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1">
+                      <h4 class="col-span-full m-0 flex items-center gap-1.5 text-sm font-medium text-bob-ink" [id]="'match-factor-' + posting.id">
+                        <talent-icon name="sparkles" [size]="16" />Bob Match Factor
+                      </h4>
+                      @if (factor.status === 'available') {
+                        <p class="m-0 text-3xl/tight font-semibold tracking-[-0.02em] tabular-nums text-bob-ink">{{ factor.percentage }}%</p>
+                        <span class="block h-2 w-full max-w-48 overflow-hidden rounded-full bg-surface" aria-hidden="true">
+                          <span class="block h-full rounded-full bg-bob" [style.width.%]="factor.percentage"></span>
+                        </span>
+                      }
+                    </div>
+                    @if (factor.status === 'available') {
+                      <details class="group mt-2">
+                        <summary class="cursor-pointer text-sm font-medium text-bob-ink">See how Bob scored this</summary>
+                        <p class="field-note my-3">Required qualifications count twice as much as preferred ones. Partial matches
+                          earn half credit; missing and unverified qualifications earn none.</p>
+                        @for (group of matchOutcomes; track group.outcome) {
+                          @let items = matchQualifications(factor, group.outcome);
+                          @if (items.length) {
+                            <h5 class="mb-2 mt-4 flex items-center gap-2 text-sm font-semibold" [id]="'match-' + group.outcome + '-' + posting.id">
+                              <span class="size-2 rounded-full" [class]="outcomeDot[group.outcome]" aria-hidden="true"></span>{{ group.label }}
+                            </h5>
+                            <ul class="m-0 grid list-none gap-2 p-0 text-sm" [attr.aria-labelledby]="'match-' + group.outcome + '-' + posting.id">
+                              @for (item of items; track item.label) {
+                                <li class="m-0 grid gap-0.5 rounded-lg bg-surface px-3 py-2">
+                                  <span><strong class="font-semibold">{{ item.label }}</strong><span class="meta"> ({{ item.priority }})</span></span>
+                                  @if (item.evidence.length) {
+                                    <span class="meta">Evidence: {{ evidenceText(item) }}.</span>
+                                  }
+                                  @if (item.suggestion) {
+                                    <span class="meta">{{ item.suggestion }}</span>
+                                  }
+                                </li>
+                              }
+                            </ul>
+                          }
+                        }
+                      </details>
+                    } @else {
+                      <p class="meta mt-1">Match Factor unavailable. {{ factor.message }}</p>
+                    }
+                  </section>
+                }
+                <button class="ghost small -ml-3 text-bob-ink hover:bg-surface hover:text-bob-ink" type="button" [disabled]="busy()"
+                  (click)="showMatchFactor(posting.id)">
+                  @if (!factor) { <talent-icon name="sparkles" [size]="16" /> }
+                  {{ factor ? 'Recalculate Bob Match Factor' : 'Show Bob Match Factor' }}
+                </button>
+              </div>
+            }
+
+            <dl class="details text-sm empty:hidden">
+              @if (posting.location) { <dt>Location</dt><dd>{{ posting.location }}</dd> }
+              @if (posting.workMode) { <dt>Work mode</dt><dd>{{ posting.workMode }}</dd> }
+              @if (posting.term) { <dt>Term</dt><dd>{{ posting.term }}</dd> }
+              @if (posting.deadline) {
+                <dt>Apply by</dt><dd><time [attr.datetime]="posting.deadline">{{ posting.deadline | date:'longDate' }}</time></dd>
+              }
+              @if (posting.requisitionId) { <dt>Requisition</dt><dd>{{ posting.requisitionId }}</dd> }
+            </dl>
+
+            @for (priority of ['required', 'preferred']; track priority) {
+              @let qualifications = qualificationLabels(posting, priority);
+              @if (qualifications.length) {
+                <div>
+                  <h4 class="mb-2 text-[0.8125rem] font-medium text-ink-2">{{ priority === 'required' ? 'Required qualifications' : 'Preferred qualifications' }}</h4>
+                  <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0" [attr.aria-label]="priority + ' qualifications'">
+                    @for (qualification of qualifications; track qualification) {
+                      <li class="m-0 rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-ink">{{ qualification }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+            }
+
+            @if (posting.description) {
+              <details>
+                <summary class="cursor-pointer text-sm font-medium text-brand-ink">Job description</summary>
+                <p class="mt-2 mb-0 whitespace-pre-wrap text-sm text-ink-2">{{ posting.description }}</p>
+              </details>
+            }
+
+            <div class="mt-auto border-t border-line pt-4 [&:not(:has(.confirmation)):has(>.button-row:empty)]:hidden">
+              <div class="button-row mt-0 empty:hidden">
+                @if (administrator()) {
+                  @if (posting.status === 'open') {
+                    <button class="tertiary small" type="button" [disabled]="busy()" (click)="edit(posting)">Edit posting</button>
+                    <button class="ghost small" type="button" [disabled]="busy()" (click)="close(posting.id)">Close posting</button>
+                  }
+                } @else {
+                  @let application = trackedPostings().get(posting.id);
+                  @if (!application?.appliedAt) {
+                    <ng-container [ngTemplateOutlet]="applyLink" [ngTemplateOutletContext]="{ posting, from: 'board' }" />
+                  }
+                  @if (isOpen(posting) && !application) {
+                    <button class="tertiary small" type="button" [disabled]="busy()" (click)="shortlist(posting.id)">Save to shortlist</button>
+                  }
+                  @if (application?.status === 'saved') {
+                    <span class="tag green">Shortlisted</span>
+                  }
+                }
+              </div>
+              @if (!administrator() && !trackedPostings().get(posting.id)?.appliedAt) {
+                <ng-container [ngTemplateOutlet]="confirmation" [ngTemplateOutletContext]="{ posting, from: 'board' }" />
+              }
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-state col-span-full grid justify-items-center gap-2 text-center" role="status">
+            <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="briefcase" [size]="24" />
+            </span>
+            <h3 class="m-0">No postings match your search.</h3>
+            <p class="m-0">Clear a filter or try different words, then select Search.</p>
+          </div>
+        }
+      </div>
+    </section>
+
+    @if (!administrator()) {
+      <section class="page-section" aria-labelledby="application-tracker-heading">
+        <div class="section-header">
+          <h2 id="application-tracker-heading" tabindex="-1">Application tracker</h2>
+        </div>
+        @if (tracker().length) {
+          <ul class="tile-list">
+            @for (application of tracker(); track application.id) {
+              <li class="tile p-5 [overflow-wrap:anywhere] sm:p-6" [attr.aria-label]="application.posting.title">
+                <div class="flex items-start justify-between gap-3">
+                  <h3 class="m-0 text-lg/snug">{{ application.posting.title }}</h3>
+                  <span class="tag shrink-0 whitespace-normal" [class]="statusTone(application.posting)">{{ postingStatus(application.posting) }}</span>
+                </div>
+                <ol class="m-0 mt-4 list-none p-0" aria-label="Status history">
+                  @for (entry of application.history; track $index) {
+                    <li class="relative m-0 flex flex-wrap gap-x-3 pb-4 pl-7 text-sm last:pb-0
+                      before:absolute before:left-0 before:top-1 before:size-3 before:rounded-full before:border-2 before:border-brand before:bg-surface
+                      after:absolute after:bottom-0 after:left-[5px] after:top-5 after:w-0.5 after:rounded-full after:bg-line last:before:bg-brand last:after:hidden">
+                      <strong class="font-semibold">{{ applicationStatus(entry.status) }}</strong>
+                      <time class="meta" [attr.datetime]="entry.occurredAt">{{ entry.occurredAt | date:'medium' }}</time>
+                    </li>
+                  }
+                </ol>
+                @if (!application.appliedAt) {
+                  <div class="button-row mt-5">
+                    <ng-container [ngTemplateOutlet]="applyLink"
+                      [ngTemplateOutletContext]="{ posting: application.posting, from: 'tracker' }" />
+                  </div>
+                  <ng-container [ngTemplateOutlet]="confirmation"
+                    [ngTemplateOutletContext]="{ posting: application.posting, from: 'tracker' }" />
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state grid justify-items-center gap-2 text-center">
+            <span class="mb-2 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="clipboard" [size]="24" />
+            </span>
+            <h3 class="m-0">Nothing tracked yet</h3>
+            <p class="m-0">Your saved opportunities and confirmed submissions will appear here.
+              Select Save to shortlist on a posting to start tracking it.</p>
+          </div>
+        }
+      </section>
+    }
+  }
+</section>
+
+<ng-template #applyLink let-posting="posting" let-from="from">
+  @if (isOpen(posting)) {
+    <a class="primary small" [href]="posting.postingUrl" target="_blank" rel="noopener noreferrer"
+      (click)="pendingConfirmation.set({ id: posting.id, from })">Apply <span class="visually-hidden">(opens in a new tab)</span>
+      <svg class="flex-none" aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16">
+        <path d="M13 14H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h5v1H3v10h10V8h1v5a1 1 0 0 1-1 1zM10 1v1h3.3L9 6.3l.7.7L14 2.7V6h1V1z" />
+      </svg></a>
+  }
+</ng-template>
+
+<ng-template #confirmation let-posting="posting" let-from="from">
+  @if (pendingConfirmation()?.id === posting.id && pendingConfirmation()?.from === from) {
+    <div class="notice info confirmation mb-0 mt-3">
+      <p>Did you submit your application?</p>
+      <div class="button-row mt-2">
+        <button class="primary small" type="button" [disabled]="busy()" (click)="confirm(posting.id)">Yes, I submitted</button>
+        <button class="ghost small" type="button" [disabled]="busy()" (click)="pendingConfirmation.set(undefined)">No, not yet</button>
+      </div>
+    </div>
+  }
+</ng-template>

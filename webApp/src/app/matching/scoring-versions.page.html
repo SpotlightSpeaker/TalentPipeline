@@ -1,0 +1,157 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Mentor scoring versions</h1>
+    <p class="page-description">
+      Adjust how much each factor counts when Bob ranks mentors, preview the effect on fixed synthetic profiles, then
+      publish the weights as a new version.
+    </p>
+  </header>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+  }
+  @if (status()) {
+    <p class="notice" role="status">{{ status() }}</p>
+  }
+
+  @if (current(); as version) {
+    <p class="flex max-w-none items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3" data-testid="current-version">
+      <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+        <talent-icon name="sliders" />
+      </span>
+      <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="tag blue">Current</span>
+        <span>Bob ranks new recommendations with <strong class="font-semibold">{{ version.version }}</strong>, published {{ version.publishedAt | date: 'medium' }}.</span>
+      </span>
+    </p>
+  } @else if (!error()) {
+    <p class="meta" role="status">Loading scoring versions…</p>
+  }
+
+  <section class="page-section" aria-labelledby="draft-heading">
+    <div class="section-header"><h2 id="draft-heading">Draft weights</h2></div>
+    <div class="tile">
+      <p class="meta mb-6">
+        Start from the current version, adjust the five factor weights, and preview the draft against fixed synthetic
+        profiles. Weights must total 100% to preview or publish.
+      </p>
+      <form (ngSubmit)="runPreview()">
+        <div class="grid gap-x-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
+          @for (factor of factors; track factor.key) {
+            <div class="field content-end">
+              <label [for]="'weight-' + factor.key">{{ factor.label }}</label>
+              <div class="relative">
+                <input class="pr-8 tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" inputmode="numeric" min="0" max="100" step="1" required
+                  [id]="'weight-' + factor.key" [name]="factor.key" [attr.aria-describedby]="'draft-total'"
+                  [ngModel]="draft()[factor.key]" (ngModelChange)="setWeight(factor.key, $event)">
+                <span class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-sm text-ink-3" aria-hidden="true">%</span>
+              </div>
+            </div>
+          }
+        </div>
+        <div class="grid max-w-lg gap-2">
+          <span class="block h-2 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+            <span class="block h-full rounded-full transition-[width]" [class.bg-success]="canPreview()" [class.bg-danger]="!canPreview()"
+              [style.width.%]="total() > 100 ? 100 : total()"></span>
+          </span>
+          <p id="draft-total" class="m-0 font-semibold" [class.text-danger-ink]="!canPreview()" aria-live="polite">
+            Draft total: {{ total() }}%@if (!canPreview()) { — enter whole percentages that total 100%.}
+          </p>
+        </div>
+        <div class="button-row">
+          <button type="submit" class="secondary" [disabled]="busy() || !canPreview()">Preview draft</button>
+          <button type="button" class="primary" [disabled]="busy() || !canPublish()" (click)="publish()">Publish draft</button>
+        </div>
+        @if (canPreview() && !canPublish()) {
+          <p class="field-note mt-3">Preview this draft to enable publishing.</p>
+        }
+      </form>
+    </div>
+  </section>
+
+  @if (preview(); as result) {
+    <section class="page-section" aria-labelledby="preview-heading">
+      <div class="section-header">
+        <h2 id="preview-heading">Preview against synthetic profiles</h2>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-bob-soft px-2.5 py-1 text-xs font-medium text-bob-ink">
+          <talent-icon name="sparkles" [size]="16" /> Ranked by Bob with the draft
+        </span>
+      </div>
+      <p class="meta">{{ result.menteeSummary }}</p>
+      <div class="table-wrap">
+        <table class="data-table [&_thead_th]:align-bottom">
+          <caption class="visually-hidden">Draft order of synthetic mentors</caption>
+          <thead>
+            <tr>
+              <th scope="col">Draft rank</th>
+              <th scope="col">Synthetic mentor</th>
+              <th scope="col" class="numeric min-w-22 whitespace-normal align-bottom">Draft score</th>
+              <th scope="col" class="numeric min-w-22 whitespace-normal align-bottom">{{ result.publishedVersion }} rank</th>
+              <th scope="col" class="numeric min-w-22 whitespace-normal align-bottom">{{ result.publishedVersion }} score</th>
+              <th scope="col">Rank change</th>
+              @for (factor of factors; track factor.key) {
+                <th scope="col" class="numeric min-w-22 whitespace-normal align-bottom">{{ factor.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (candidate of result.candidates; track candidate.mentorName) {
+              <tr>
+                <td>
+                  <span class="inline-grid h-7 min-w-7 place-items-center rounded-full bg-bob-soft px-1.5 text-xs font-semibold text-bob-ink">#{{ candidate.draftRank }}</span>
+                </td>
+                <th scope="row" class="min-w-44 font-normal">{{ candidate.mentorName }}</th>
+                <td class="numeric min-w-28 whitespace-nowrap">
+                  <strong class="mb-1.5 block font-semibold text-bob-ink">{{ candidate.draftScore | number: '1.0-2' }}</strong>
+                  <span class="block h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                    <span class="block h-full max-w-full rounded-full bg-bob" [style.width.%]="candidate.draftScore"></span></span>
+                </td>
+                <td class="numeric whitespace-nowrap">#{{ candidate.publishedRank }}</td>
+                <td class="numeric whitespace-nowrap">{{ candidate.publishedScore | number: '1.0-2' }}</td>
+                <td>
+                  <span class="tag" [class.green]="candidate.publishedRank > candidate.draftRank"
+                    [class.red]="candidate.publishedRank < candidate.draftRank">{{ movement(candidate.publishedRank, candidate.draftRank) }}</span>
+                </td>
+                @for (factor of candidate.factors; track factor.factor) {
+                  <td class="numeric whitespace-nowrap" [title]="factor.explanation">{{ factor.score | number: '1.0-2' }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="field-note mt-3">Factor scores do not depend on weights; only the weighted total and order change.</p>
+    </section>
+  }
+
+  @if (versions(); as history) {
+    <section class="page-section" aria-labelledby="history-heading">
+      <div class="section-header"><h2 id="history-heading">Published versions</h2></div>
+      <div class="table-wrap">
+        <table class="data-table [&_thead_th]:align-bottom">
+          <caption class="visually-hidden">Published scoring versions</caption>
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Published</th>
+              @for (factor of factors; track factor.key) {
+                <th scope="col" class="numeric min-w-22 whitespace-normal align-bottom">{{ factor.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (version of history; track version.version) {
+              <tr>
+                <th scope="row" class="whitespace-nowrap font-semibold">{{ version.version }} @if ($first) { <span class="tag blue ml-2">Current</span> }</th>
+                <td class="whitespace-nowrap">{{ version.publishedAt | date: 'medium' }}</td>
+                @for (factor of factors; track factor.key) {
+                  <td class="numeric whitespace-nowrap">{{ version.weights[factor.key] }}%</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

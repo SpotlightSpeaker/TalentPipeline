@@ -1,0 +1,259 @@
+<section class="page">
+  <header class="page-header">
+    <h1>Mentor recommendations</h1>
+    <p class="page-description">
+      Review each mentee's match request, compare the mentors Bob ranked for them factor by factor, then assign a mentor
+      or leave the mentee unmatched.
+    </p>
+  </header>
+
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+  }
+  @if (status()) {
+    <p class="notice" role="status">{{ status() }}</p>
+  }
+
+  @if (requests(); as pending) {
+    @if (pending.length) {
+      <div class="stat-grid mb-8">
+        <div class="stat"><span class="stat-label">Waiting for a decision</span><span class="stat-value">{{ counts().waiting }}</span></div>
+        <div class="stat"><span class="stat-label">Not ranked yet</span><span class="stat-value">{{ counts().unranked }}</span></div>
+        <div class="stat"><span class="stat-label">Mentor assigned</span><span class="stat-value">{{ counts().assigned }}</span></div>
+      </div>
+    }
+  }
+
+  <div class="grid items-start gap-6 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+    <section class="min-w-0" aria-labelledby="requests-heading">
+      <div class="section-header">
+        <h2 id="requests-heading">Match requests</h2>
+        @if (requests()?.length) {
+          <span class="meta">{{ requests()!.length }} total</span>
+        }
+      </div>
+      @if (requests(); as pending) {
+        @if (pending.length) {
+          <ul class="m-0 list-none divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface p-0 [&>li+li]:mt-0">
+            @for (request of pending; track request.requestId) {
+              @let selected = review()?.request?.requestId === request.requestId;
+              <li class="flex items-center gap-3 border-l-[3px] px-4 py-3 transition-colors"
+                [class.border-l-transparent]="!selected" [class.border-l-brand]="selected" [class.bg-brand-soft]="selected"
+                [attr.aria-current]="selected ? 'true' : null">
+                <span class="hidden size-9 shrink-0 place-items-center rounded-full bg-surface-hover text-sm font-semibold uppercase text-ink-2 sm:grid"
+                  [class.bg-surface]="selected" aria-hidden="true">{{ request.menteeName.charAt(0) }}</span>
+                <div class="grid min-w-0 flex-1 justify-items-start gap-1 [overflow-wrap:anywhere]">
+                  <strong class="font-semibold">{{ request.menteeName }}</strong>
+                  <span class="meta">Requested {{ request.requestedAt | date: 'medium' }}</span>
+                  <span class="tag" [class.blue]="request.menteeStatus === 'UnMatched' && request.latestRankingId"
+                    [class.green]="request.menteeStatus !== 'UnMatched'">{{ requestState(request) }}</span>
+                </div>
+                <button type="button" class="small shrink-0" [class.tertiary]="!selected" [class.secondary]="selected"
+                  [disabled]="busy()" (click)="open(request)" [attr.aria-label]="'Review ' + request.menteeName">Review</button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state grid justify-items-start gap-3">
+            <span class="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="inbox" />
+            </span>
+            <h3 class="m-0">No match requests yet</h3>
+            <p class="m-0">Requests appear here when a mentee with an approved profile asks Bob for a mentor.</p>
+          </div>
+        }
+      } @else {
+        <p class="meta" role="status">Loading match requests…</p>
+      }
+    </section>
+
+    @if (review(); as current) {
+      <section class="grid min-w-0 gap-6 rounded-2xl border border-line bg-surface p-5 [overflow-wrap:anywhere] sm:p-6"
+        aria-labelledby="ranking-heading">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="grid min-w-0 gap-2">
+            <h2 class="m-0" id="ranking-heading">Candidates for {{ current.request.menteeName }}</h2>
+            <span class="cluster">
+              <span class="tag" [class.blue]="isOpen(current) && current.ranking" [class.green]="!isOpen(current)">
+                {{ requestState(current.request) }}</span>
+              <span class="meta">Requested {{ current.request.requestedAt | date: 'medium' }}</span>
+            </span>
+          </div>
+          @if (isOpen(current)) {
+            <button type="button" [class.primary]="!current.ranking || current.isStale"
+              [class.tertiary]="current.ranking && !current.isStale" [disabled]="busy()" (click)="rank(current)">
+              <talent-icon name="sparkles" [size]="18" />
+              {{ current.ranking ? 'Rerank mentors' : 'Rank mentors' }}
+            </button>
+          }
+        </div>
+
+        @if (current.decision; as decision) {
+          <p class="notice info m-0 max-w-none" role="status">
+            @if (decision.outcome === 'Assigned') {
+              Assigned to {{ decision.mentorName }} on {{ decision.decidedAt | date: 'medium' }}
+              (score {{ decision.score | number: '1.0-2' }}, formula {{ decision.formulaVersion }}).
+            } @else {
+              Left unmatched on {{ decision.decidedAt | date: 'medium' }}.
+            }
+            @if (decision.reason) { Reason: {{ decision.reason }} }
+          </p>
+        }
+
+        @if (current.ranking; as ranking) {
+          @if (current.isStale) {
+            <p class="notice warning m-0 max-w-none" role="alert">
+              This list is stale. A profile, capacity, or scoring version change happened after Bob ranked these mentors. Rerank to refresh it.
+            </p>
+          }
+          <div class="grid gap-3 rounded-xl bg-bob-soft p-4">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-bob-ink">
+                <talent-icon name="sparkles" [size]="18" /> Ranked by Bob
+              </span>
+              <p class="m-0 text-sm text-ink-2">Formula {{ ranking.formulaVersion }} · ranked {{ ranking.createdAt | date: 'medium' }}</p>
+            </div>
+            <ul class="m-0 flex list-none flex-wrap gap-2 p-0 [&>li+li]:mt-0" aria-label="Factor weights">
+              <li class="rounded-full bg-surface px-2.5 py-1 text-xs"><span class="text-ink-2">Skills</span> {{ ranking.weights.skillsAlignment }}%</li>
+              <li class="rounded-full bg-surface px-2.5 py-1 text-xs"><span class="text-ink-2">Goals</span> {{ ranking.weights.careerAndMentoringGoals }}%</li>
+              <li class="rounded-full bg-surface px-2.5 py-1 text-xs"><span class="text-ink-2">Background</span> {{ ranking.weights.professionalBackground }}%</li>
+              <li class="rounded-full bg-surface px-2.5 py-1 text-xs"><span class="text-ink-2">Experience</span> {{ ranking.weights.experience }}%</li>
+              <li class="rounded-full bg-surface px-2.5 py-1 text-xs"><span class="text-ink-2">Interests</span> {{ ranking.weights.interests }}%</li>
+            </ul>
+          </div>
+
+          @if (ranking.candidates.length > 1) {
+            <div class="table-wrap">
+              <table class="data-table [&_thead_th]:align-bottom">
+                <caption class="visually-hidden">Compare candidates for {{ current.request.menteeName }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Mentor</th>
+                    <th scope="col">Score</th>
+                    @for (factor of ranking.candidates[0].factors; track factor.factor) {
+                      <th scope="col" class="whitespace-normal align-bottom [overflow-wrap:normal]">{{ factorLabel(factor.factor) }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (candidate of ranking.candidates; track candidate.mentorId) {
+                    <tr>
+                      <th scope="row" class="min-w-48 font-normal">#{{ candidate.rank }} {{ candidate.mentorName }}</th>
+                      <td class="min-w-26">
+                        <strong class="mb-1.5 block font-semibold tabular-nums text-bob-ink">{{ candidate.score | number: '1.0-2' }}</strong>
+                        <span class="block h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                          <span class="block h-full max-w-full rounded-full bg-bob" [style.width.%]="candidate.score"></span></span>
+                      </td>
+                      @for (factor of candidate.factors; track factor.factor) {
+                        <td class="min-w-26">
+                          <span class="mb-1.5 block tabular-nums">{{ factor.score | number: '1.0-0' }}</span>
+                          <span class="block h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                            <span class="block h-full max-w-full rounded-full bg-bob/70" [style.width.%]="factor.score"></span></span>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (isOpen(current)) {
+            <div class="rounded-xl border border-line bg-surface-2 p-4 sm:p-5">
+              <div class="field mb-0">
+                <label for="decision-reason">Decision reason</label>
+                <textarea id="decision-reason" rows="2" maxlength="1000" aria-describedby="decision-reason-help"
+                  [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
+                <p class="field-note" id="decision-reason-help">
+                  Required when you select a mentor who scored below {{ ranking.lowScoreThreshold | number: '1.0-0' }}.
+                </p>
+              </div>
+              <div class="button-row mt-4">
+                <button type="button" class="secondary" [disabled]="busy()" (click)="leaveUnmatched(current)">
+                  Leave unmatched</button>
+              </div>
+            </div>
+          }
+
+          @if (ranking.candidates.length) {
+            <ol class="m-0 grid list-none gap-4 p-0 [&>li+li]:mt-0">
+              @for (candidate of ranking.candidates; track candidate.mentorId) {
+                <li class="candidate grid min-w-0 gap-4 rounded-xl border p-4 sm:p-5"
+                  [class.border-line]="!$first" [class.border-bob]="$first">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="grid min-w-0 flex-[1_1_16rem] gap-3">
+                      <h3 class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="inline-grid h-8 min-w-8 place-items-center rounded-full bg-bob-soft px-2 text-sm font-semibold text-bob-ink">#{{ candidate.rank }}</span>
+                        <span class="min-w-0">{{ candidate.mentorName }}</span>
+                        <span class="text-sm font-normal text-ink-2 tabular-nums"><span class="text-lg font-semibold text-bob-ink">{{ candidate.score | number: '1.0-2' }}</span> / 100</span>
+                      </h3>
+                      <span class="block h-2 max-w-sm overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                        <span class="block h-full max-w-full rounded-full bg-bob" [style.width.%]="candidate.score"></span></span>
+                    </div>
+                    @if (isOpen(current)) {
+                      <button type="button" class="tertiary small max-w-full" [disabled]="busy()" (click)="assign(current, candidate)">
+                        Assign {{ candidate.mentorName }}</button>
+                    }
+                  </div>
+                  @if (needsReason(current, candidate)) {
+                    <p class="cluster m-0">
+                      <span class="tag yellow">Below {{ ranking.lowScoreThreshold | number: '1.0-0' }}</span>
+                      @if (isOpen(current)) {
+                        <span class="field-note">Low score: record a reason before assigning this mentor.</span>
+                      }
+                    </p>
+                  }
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <caption class="visually-hidden">Factor scores for {{ candidate.mentorName }}</caption>
+                      <thead><tr><th scope="col">Factor</th><th scope="col">Score</th><th scope="col">Explanation</th></tr></thead>
+                      <tbody>
+                        @for (factor of candidate.factors; track factor.factor) {
+                          <tr>
+                            <th scope="row" class="whitespace-nowrap font-normal">{{ factorLabel(factor.factor) }}</th>
+                            <td class="w-32 min-w-28">
+                              <span class="mb-1.5 block tabular-nums">{{ factor.score | number: '1.0-2' }}</span>
+                              <span class="block h-1.5 overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                                <span class="block h-full max-w-full rounded-full bg-bob/70" [style.width.%]="factor.score"></span></span>
+                            </td>
+                            <td class="min-w-56 text-ink-2">{{ factor.explanation }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <div class="empty-state grid justify-items-start gap-3">
+              <span class="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+                <talent-icon name="users" />
+              </span>
+              <h3 class="m-0">No eligible mentors were available when Bob ranked this request.</h3>
+              <p class="m-0">Rerank after a mentor opens a slot or joins the program.</p>
+            </div>
+          }
+        } @else {
+          <div class="empty-state grid justify-items-start gap-3">
+            <span class="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+              <talent-icon name="sparkles" />
+            </span>
+            <h3 class="m-0">Bob has not ranked mentors for this request yet.</h3>
+            @if (isOpen(current)) {
+              <p class="m-0">Select Rank mentors to score every eligible mentor against this mentee's approved profile.</p>
+            }
+          </div>
+        }
+      </section>
+    } @else {
+      <div class="empty-state grid min-w-0 justify-items-start gap-3">
+        <span class="grid size-10 place-items-center rounded-lg bg-brand-soft text-brand-ink" aria-hidden="true">
+          <talent-icon name="users" />
+        </span>
+        <h2 class="m-0 text-base">No request selected</h2>
+        <p class="m-0">Select Review on a match request to compare the mentors Bob ranked for that mentee.</p>
+      </div>
+    }
+  </div>
+</section>

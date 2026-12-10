@@ -1,0 +1,25 @@
+{
+  "runtime": "Net100",
+  "defaultVariables": null,
+  "documentGenerator": {
+    "fromDocument": { "url": "$(Contract)" }
+  },
+  "codeGenerators": {
+    "openApiToTypeScriptClient": {
+      "template": "Angular",
+      "injectionTokenType": "InjectionToken",
+      "exceptionClass": "ApiException",
+      "wrapDtoExceptions": true,
+      "typeScriptVersion": 5.9,
+      "rxJsVersion": 7.8,
+      "className": "{controller}Client",
+      "operationGenerationMode": "MultipleClientsFromOperationId",
+      "useSingletonProvider": true,
+      "typeStyle": "Interface",
+      "dateTimeType": "String",
+      "generateClientClasses": true,
+      "generateDtoTypes": true,
+      "output": "$(Output)"
+    }
+  }
+}

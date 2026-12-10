@@ -1,0 +1,93 @@
+<section class="auth-layout">
+  <div class="auth-intro">
+    <div class="intro-content">
+      <p class="eyebrow">Talent Pipeline</p>
+      <h1>{{ registration ? 'Create your account' : 'Sign in to your pilot' }}</h1>
+      <p>{{ registration ? 'Choose your role and set up your pilot credentials.' :
+        'Access your dashboard for the university mentorship program.' }}</p>
+    </div>
+  </div>
+  <div class="auth-panel">
+    <div class="mb-8">
+      <h2 class="mb-1 text-[1.75rem]/tight">{{ registration ? 'Register' : 'Sign in' }}</h2>
+      <p class="meta">{{ registration ? 'All fields are required unless marked optional.' :
+        'Use your username or the recovery email on your account.' }}</p>
+    </div>
+    @if (registered) {
+      <p class="notice" role="status">Account created. Sign in to continue.</p>
+    }
+    @if (passwordReset) {
+      <p class="notice" role="status">Password reset. Sign in with your new password.</p>
+    }
+    @if (errors().length) {
+      <div class="notice error" role="alert">
+        @for (message of errors(); track $index) {
+          <p>{{ message }}</p>
+        }
+      </div>
+    }
+    <form #accountForm="ngForm" (ngSubmit)="submit(accountForm)">
+      @if (registration) {
+        <div class="field">
+          <label for="pilot-role">Pilot role</label>
+          <select id="pilot-role" name="role" [(ngModel)]="role" required>
+            <option value="" disabled>Choose a role</option>
+            @for (role of roles; track role.name) {
+              <option [value]="role.name">{{ role.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="username">Username (optional)</label>
+          <input id="username" name="username" [(ngModel)]="username" maxlength="64"
+            autocomplete="username" aria-describedby="username-help">
+          <p class="field-note" id="username-help">You can also sign in with your recovery email.</p>
+        </div>
+        <div class="field">
+          <label for="recovery-email">Recovery email</label>
+          <input id="recovery-email" type="email" name="recoveryEmail" [(ngModel)]="recoveryEmail"
+            maxlength="254" autocomplete="email" required email>
+        </div>
+      } @else {
+        <div class="field">
+          <label for="login">Username or email</label>
+          <input id="login" name="login" [(ngModel)]="login" maxlength="254"
+            autocomplete="username" required>
+        </div>
+      }
+      <div class="field">
+        @if (registration) {
+          <label for="password">Password</label>
+        } @else {
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <label class="font-medium text-ink" for="password">Password</label>
+            <a class="text-sm" routerLink="/forgot-password">Forgot your password?</a>
+          </div>
+        }
+        <input id="password" type="password" name="password" [(ngModel)]="password" maxlength="128"
+          [attr.autocomplete]="registration ? 'new-password' : 'current-password'"
+          [attr.aria-describedby]="registration ? 'password-help' : null" required>
+        @if (registration) {
+          <p class="field-note" id="password-help">Use 12 or more characters with uppercase, lowercase, a number, and a symbol.</p>
+        }
+      </div>
+      @if (registration) {
+        <div class="field">
+          <label for="confirm-password">Confirm password</label>
+          <input id="confirm-password" type="password" name="confirmPassword" [(ngModel)]="confirmPassword"
+            maxlength="128" autocomplete="new-password" required>
+        </div>
+      }
+      <button class="primary" [disabled]="working() || accountForm.invalid" type="submit">
+        {{ registration ? 'Create account' : 'Sign in' }}
+      </button>
+    </form>
+    <p class="account-link">
+      @if (registration) {
+        Already have an account? <a routerLink="/sign-in">Sign in</a>
+      } @else {
+        New to the pilot? <a routerLink="/register">Create an account</a>
+      }
+    </p>
+  </div>
+</section>
