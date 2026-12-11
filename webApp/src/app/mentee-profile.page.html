@@ -8,9 +8,6 @@
   @if (error()) {
     <p class="notice error" role="alert">{{ error() }}</p>
   }
-  @if (status()) {
-    <p class="notice" role="status">{{ status() }}</p>
-  }
 
   @if (profile(); as current) {
     <section class="page-section" aria-labelledby="progress-heading">
@@ -99,9 +96,15 @@
                         aria-describedby="years-help">
                       <p id="years-help" class="field-note">Enter a whole number from 0 to 70 if supported by your resume.</p>
                     </div>
+                    @if (status()) {
+                      <p class="notice" role="status">{{ status() }}</p>
+                    }
                     <div class="button-row">
                       <button type="button" class="primary" [disabled]="busy() || form.dirty" (click)="approveDraft(upload)">Approve profile</button>
                       <button type="submit" class="secondary" [disabled]="busy() || form.invalid || form.pristine">Save draft</button>
+                      @if (current.approved) {
+                        <button type="button" class="ghost danger" [disabled]="busy()" (click)="discardDraft()">Discard draft</button>
+                      }
                     </div>
                     @if (form.dirty) {
                       <p class="field-note mt-3">Save your changes before approving the draft.</p>

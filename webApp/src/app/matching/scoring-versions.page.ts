@@ -31,6 +31,7 @@ export class ScoringVersionsPage {
   readonly draft = signal<Record<Factor, number | null>>(
     { skillsAlignment: null, careerAndMentoringGoals: null, professionalBackground: null, experience: null, interests: null });
   readonly preview = signal<ScoringPreview | null>(null);
+  readonly state = signal<'loading' | 'ready' | 'denied'>('loading');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly status = signal('');
@@ -49,11 +50,25 @@ export class ScoringVersionsPage {
   });
 
   constructor() {
-    void this.perform(async () => {
+    void this.initialLoad();
+  }
+
+  private async initialLoad(): Promise<void> {
+    try {
       await this.loadVersions();
       const current = this.current();
       if (current) this.draft.set(this.toDraft(current.weights));
-    }, 'Scoring versions could not be loaded.');
+      this.state.set('ready');
+    } catch (error) {
+      if (error instanceof ApiException && error.status === 401) {
+        await this.router.navigateByUrl('/sign-in');
+      } else if (error instanceof ApiException && error.status === 403) {
+        this.state.set('denied');
+      } else {
+        this.state.set('ready');
+        this.error.set('Scoring versions could not be loaded.');
+      }
+    }
   }
 
   setWeight(factor: Factor, value: number | null): void {
@@ -111,7 +126,7 @@ export class ScoringVersionsPage {
       if (error instanceof ApiException && error.status === 401) {
         await this.router.navigateByUrl('/sign-in');
       } else if (error instanceof ApiException && error.status === 403) {
-        this.error.set('Your account cannot manage mentor scoring versions.');
+        this.state.set('denied');
       } else if (error instanceof ApiException && error.status === 400) {
         const problem = error.result as HttpValidationProblemDetails | undefined;
         this.error.set(Object.values(problem?.errors ?? {}).flat()[0] ?? fallback);

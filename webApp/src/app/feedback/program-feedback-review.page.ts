@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
-  FlaggedComment, FlaggedCommentDetail, ProgramCommentSummary, ProgramFeedbackClient, ProgramFeedbackGroup,
+  ApiException, FlaggedComment, FlaggedCommentDetail, ProgramCommentSummary, ProgramFeedbackClient, ProgramFeedbackGroup,
   ProgramFeedbackResults,
 } from '../api.generated';
 import { eventApiErrors } from '../events/event-api-error';
@@ -20,6 +20,14 @@ const actionLabels: Record<string, string> = {
   imports: [DatePipe, DecimalPipe, Icon],
   template: `
     <section class="page">
+      @if (state() === 'denied') {
+        <header class="page-header">
+          <h1>Access denied</h1>
+          <p class="page-description">Only IBM Program Administrators can review program feedback.</p>
+        </header>
+      } @else if (state() === 'loading') {
+        <p class="meta" role="status">Loading program feedback review…</p>
+      } @else {
       <header class="page-header">
         <h1>Program feedback review</h1>
         <p class="page-description">
@@ -246,6 +254,7 @@ const actionLabels: Record<string, string> = {
           </div>
         }
       </section>
+      }
     </section>
   `,
 })
@@ -258,6 +267,7 @@ export class ProgramFeedbackReviewPage {
   readonly opened = signal<FlaggedCommentDetail | null>(null);
   readonly summary = signal<ProgramCommentSummary | null>(null);
   readonly note = signal('');
+  readonly state = signal<'loading' | 'ready' | 'denied'>('loading');
   readonly busy = signal(false);
   readonly status = signal('');
   readonly messages = signal<string[]>([]);
@@ -270,8 +280,14 @@ export class ProgramFeedbackReviewPage {
     try {
       this.results.set(await firstValueFrom(this.api.results()));
       this.flags.set(await firstValueFrom(this.api.listFlags()));
+      this.state.set('ready');
     } catch (error) {
-      this.messages.set(await eventApiErrors(this.router, error, 'Could not load program feedback. Refresh to try again.'));
+      if (error instanceof ApiException && error.status === 403) {
+        this.state.set('denied');
+      } else {
+        this.state.set('ready');
+        this.messages.set(await eventApiErrors(this.router, error, 'Could not load program feedback. Refresh to try again.'));
+      }
     }
   }
 

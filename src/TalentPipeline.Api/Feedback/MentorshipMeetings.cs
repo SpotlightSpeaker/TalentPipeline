@@ -10,9 +10,11 @@ using TalentPipeline.Notifications;
 
 namespace TalentPipeline.Feedback;
 
-// A current match as one participant sees it, with the meetings either participant has reported.
+// A match (current or past) as one participant sees it, with the meetings either participant has reported.
+// IsPaused is true while the assignment is on hold (admin-paused because the mentor is on leave).
+// IsEnded is true for past assignments; ended matches are shown for history but new meetings cannot be reported.
 public sealed record MentorshipMatch(Guid AssignmentId, string MyRole, string PartnerName, DateTimeOffset StartedAt,
-    MentorshipMeeting[] Meetings);
+    bool IsPaused, bool IsEnded, MentorshipMeeting[] Meetings);
 
 // Status is Reported until the other participant confirms the same meeting time, then Confirmed.
 public sealed record MentorshipMeeting(Guid Id, DateTimeOffset HeldAt, string ReportedBy, DateTimeOffset ReportedAt,
@@ -67,23 +69,26 @@ public sealed class MentorshipMeetingStore(SqlConnectionFactory connections, Tim
 {
     internal const string QuestionSetVersion = "meeting-v1";
 
-    // A current assignment the user takes part in. Former and unrelated participants see nothing.
-    private const string CurrentAssignments = """
-        SELECT a.Id, a.StartedAt, a.PausedAt, a.MentorId, mentee.UserId AS MenteeId,
+    // All assignments (current and past) the user takes part in as mentee. The mentee also sees past assignments
+    // so they keep their full meeting history. For the mentor role, include every assignment where they were the
+    // mentor, plus any assignment of their current mentee(s) so they can see the mentee's earlier history.
+    // "Unrelated participants" (neither party in any shared assignment) still see nothing.
+    private const string AllAssignments = """
+        SELECT a.Id, a.StartedAt, a.PausedAt, a.EndedAt, a.MentorId, mentee.UserId AS MenteeId,
             CASE WHEN a.MentorId = @userId THEN 'Mentor' ELSE 'Mentee' END AS MyRole,
             CASE WHEN a.MentorId = @userId THEN menteeUser.UserName ELSE mentorUser.UserName END AS PartnerName
         FROM dbo.MentorAssignments a
         JOIN dbo.MenteeProfiles mentee ON mentee.Id = a.MenteeProfileId
         JOIN dbo.PilotUsers menteeUser ON menteeUser.Id = mentee.UserId
         JOIN dbo.PilotUsers mentorUser ON mentorUser.Id = a.MentorId
-        WHERE a.EndedAt IS NULL AND (a.MentorId = @userId OR mentee.UserId = @userId)
+        WHERE (a.MentorId = @userId OR mentee.UserId = @userId)
         """;
 
     public async Task<MentorshipMatch[]> ListAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);
         var assignments = (await connection.QueryAsync<AssignmentRow>(new CommandDefinition(
-            CurrentAssignments + " ORDER BY a.StartedAt, a.Id;", new { userId },
+            AllAssignments + " ORDER BY a.StartedAt, a.Id;", new { userId },
             cancellationToken: cancellationToken))).ToArray();
         var meetings = (await connection.QueryAsync<MeetingRow>(new CommandDefinition("""
             SELECT m.Id, m.AssignmentId, m.HeldAt, m.ReportedBy, m.ReportedAt, m.ConfirmedAt
@@ -94,6 +99,8 @@ public sealed class MentorshipMeetingStore(SqlConnectionFactory connections, Tim
             cancellationToken: cancellationToken))).ToLookup(meeting => meeting.AssignmentId);
         return assignments.Select(assignment => new MentorshipMatch(assignment.Id, assignment.MyRole,
             assignment.PartnerName, assignment.StartedAt,
+            assignment.PausedAt is not null,
+            assignment.EndedAt is not null,
             meetings[assignment.Id].Select(meeting => View(meeting, assignment, userId)).ToArray())).ToArray();
     }
 
@@ -107,7 +114,7 @@ public sealed class MentorshipMeetingStore(SqlConnectionFactory connections, Tim
         await using var connection = await connections.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var assignment = await connection.QuerySingleOrDefaultAsync<AssignmentRow>(new CommandDefinition(
-            CurrentAssignments + " AND a.Id = @assignmentId;", new { userId, assignmentId },
+            AllAssignments + " AND a.EndedAt IS NULL AND a.Id = @assignmentId;", new { userId, assignmentId },
             transaction, cancellationToken: cancellationToken));
         if (assignment is null)
             return MeetingReportOutcome.NotFound;
@@ -176,7 +183,7 @@ public sealed class MentorshipMeetingStore(SqlConnectionFactory connections, Tim
     }
 
     internal static string Describe(DateTimeOffset heldAt) => heldAt.UtcDateTime.ToString(
-        "'on' d MMMM yyyy 'at' HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+        "'on' d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
     private static DateTimeOffset ToMinute(DateTimeOffset value)
     {
@@ -189,8 +196,8 @@ public sealed class MentorshipMeetingStore(SqlConnectionFactory connections, Tim
         meeting.ReportedAt, meeting.ConfirmedAt, meeting.ConfirmedAt is null ? "Reported" : "Confirmed",
         meeting.ConfirmedAt is null && meeting.ReportedBy != userId);
 
-    private sealed record AssignmentRow(Guid Id, DateTimeOffset StartedAt, DateTimeOffset? PausedAt, Guid MentorId, Guid MenteeId,
-        string MyRole, string PartnerName);
+    private sealed record AssignmentRow(Guid Id, DateTimeOffset StartedAt, DateTimeOffset? PausedAt, DateTimeOffset? EndedAt,
+        Guid MentorId, Guid MenteeId, string MyRole, string PartnerName);
 
     private sealed record MeetingRow(Guid Id, Guid AssignmentId, DateTimeOffset HeldAt, Guid ReportedBy,
         DateTimeOffset ReportedAt, DateTimeOffset? ConfirmedAt);

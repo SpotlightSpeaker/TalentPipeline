@@ -3,7 +3,9 @@ namespace TalentPipeline.Matching;
 public sealed record MatchRequestReceipt(Guid RequestId, DateTimeOffset RequestedAt);
 
 // Status is the mentee's match status: UnMatched, Matched1, or InActive.
-public sealed record MenteeMatchRequest(bool CanRequest, MatchRequestReceipt? Request, string Status);
+// AssignedMentorName is the display name of the mentee's current mentor when matched, otherwise null.
+public sealed record MenteeMatchRequest(bool CanRequest, MatchRequestReceipt? Request, string Status,
+    string? AssignedMentorName = null);
 
 public sealed record MatchRequestSummary(Guid RequestId, Guid MenteeProfileId, string MenteeName,
     DateTimeOffset RequestedAt, Guid? LatestRankingId, string MenteeStatus);

@@ -38,6 +38,16 @@
           </select>
         </div>
         <div class="field">
+          <label for="first-name">First name</label>
+          <input id="first-name" name="firstName" [(ngModel)]="firstName" maxlength="64"
+            autocomplete="given-name" required>
+        </div>
+        <div class="field">
+          <label for="last-name">Last name</label>
+          <input id="last-name" name="lastName" [(ngModel)]="lastName" maxlength="64"
+            autocomplete="family-name" required>
+        </div>
+        <div class="field">
           <label for="username">Username (optional)</label>
           <input id="username" name="username" [(ngModel)]="username" maxlength="64"
             autocomplete="username" aria-describedby="username-help">

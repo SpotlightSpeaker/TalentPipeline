@@ -41,9 +41,25 @@ import { Icon } from '../shell/icon';
                     <h2 class="m-0 text-lg/snug break-words">{{ match.myRole === 'Mentor' ? 'Mentee' : 'Mentor' }}: {{ match.partnerName }}</h2>
                     <p class="meta">Matched {{ match.startedAt | date:'mediumDate' }}</p>
                   </div>
-                  <span class="tag teal">Current match</span>
+                  @if (match.isEnded) {
+                    <span class="tag grey">Past match</span>
+                  } @else {
+                    <span class="tag teal">Current match</span>
+                  }
+                  @if (match.isPaused) {
+                    <span class="tag yellow">Paused</span>
+                  }
                 </div>
                 <div class="grid items-start gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-8">
+                  @if (match.isEnded) {
+                    <div class="rounded-xl bg-surface-2 p-5">
+                      <p class="m-0 text-sm text-ink-2">This match has ended. The meeting history is shown for reference.</p>
+                    </div>
+                  } @else if (match.isPaused) {
+                    <div class="rounded-xl bg-surface-2 p-5">
+                      <p class="m-0 text-sm text-ink-2">This match is currently paused. Meeting reports are not available while the match is on hold.</p>
+                    </div>
+                  } @else {
                   <form class="rounded-xl bg-surface-2 p-5" (submit)="$event.preventDefault(); report(match, heldAt[match.assignmentId])">
                     <h3 class="mb-4 flex items-center gap-2">
                       <talent-icon name="calendar-plus" [size]="18" class="text-brand-ink" />Report a meeting
@@ -57,6 +73,7 @@ import { Icon } from '../shell/icon';
                     </div>
                     <button type="submit" class="primary mt-5" [disabled]="busy()">Report meeting</button>
                   </form>
+                  }
                   <div class="lg:pt-5">
                     <h3 class="mb-2 flex items-center gap-2">
                       <talent-icon name="calendar-check" [size]="18" class="text-brand-ink" />Reported meetings
@@ -87,7 +104,7 @@ import { Icon } from '../shell/icon';
             <span class="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand-ink" aria-hidden="true">
               <talent-icon name="users" [size]="24" />
             </span>
-            <h2 class="m-0 text-lg">No current mentorship match</h2>
+            <h2 class="m-0 text-lg">No mentorship match yet</h2>
             <p class="m-0 max-w-md">You can report meetings here once the program assigns you a match.</p>
           </div>
         }

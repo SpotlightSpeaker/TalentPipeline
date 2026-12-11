@@ -34,10 +34,12 @@ public sealed record MenteeReferralOverview(bool HasCurrentMentor, string? Curre
 
 /// <summary>
 /// A request in the mentor's inbox. The posting, note, Match Factor, and resume are shared only while the request
-/// is open; a closed request keeps its status history.
+/// is open; a closed request keeps its status history. JobTitle and RequisitionId are always present so a mentor
+/// can identify the role after the request closes.
 /// </summary>
 public sealed record MentorReferral(Guid Id, string MenteeName, string Status, string? DeclineReason,
-    DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt, OpportunityPosting? Posting, string? Note,
+    DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt, string JobTitle, string? RequisitionId,
+    OpportunityPosting? Posting, string? Note,
     ReferralMatchFactorSummary? MatchFactor, ReferralAttachmentInfo? Attachment, ReferralHistoryEntry[] History);
 
 /// <param name="Reason">Optional: not_a_good_fit_yet, outside_my_area, or cannot_refer_for_this_team.</param>

@@ -165,6 +165,49 @@ internal sealed class MenteeProfileStore(SqlConnectionFactory connections, ITemp
         return result;
     }
 
+    /// <summary>
+    /// Discards the pending unapproved draft upload for the given owner.
+    /// Returns <see cref="DiscardDraftResult.Success"/> (204), <see cref="DiscardDraftResult.NoDraft"/> (404),
+    /// or <see cref="DiscardDraftResult.NoApprovedProfile"/> (409).
+    /// </summary>
+    public async Task<DiscardDraftResult> DiscardDraftAsync(MenteeProfileOwner owner, CancellationToken cancellationToken)
+    {
+        await using var connection = await connections.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var result = await connection.ExecuteScalarAsync<string>(new CommandDefinition("""
+            DECLARE @ProfileId uniqueidentifier, @LatestUploadId uniqueidentifier, @ApprovedUploadId uniqueidentifier;
+            SELECT @ProfileId = Id, @LatestUploadId = LatestUploadId, @ApprovedUploadId = ApprovedUploadId
+            FROM dbo.MenteeProfiles WITH (UPDLOCK)
+            WHERE UserId = @UserId AND InstitutionId = @InstitutionId;
+
+            IF @ProfileId IS NULL OR @LatestUploadId IS NULL OR @LatestUploadId = @ApprovedUploadId
+                OR NOT EXISTS (SELECT 1 FROM dbo.MenteeResumeUploads WHERE Id = @LatestUploadId AND Status IN ('ReadyForReview', 'NeedsReplacement', 'Processing'))
+                SELECT CASE
+                    WHEN @ApprovedUploadId IS NULL THEN 'NoApprovedProfile'
+                    ELSE 'NoDraft'
+                END;
+            ELSE
+            BEGIN
+                UPDATE dbo.MenteeResumeUploads
+                SET Status = 'Superseded', ProcessedAt = SYSUTCDATETIME(), DraftEvidence = NULL
+                WHERE Id = @LatestUploadId;
+
+                UPDATE dbo.MenteeProfiles
+                SET LatestUploadId = @ApprovedUploadId
+                WHERE Id = @ProfileId;
+
+                SELECT 'Success';
+            END;
+            """, new { owner.UserId, owner.InstitutionId }, transaction, cancellationToken: cancellationToken));
+        await transaction.CommitAsync(cancellationToken);
+        return result switch
+        {
+            "Success" => DiscardDraftResult.Success,
+            "NoApprovedProfile" => DiscardDraftResult.NoApprovedProfile,
+            _ => DiscardDraftResult.NoDraft,
+        };
+    }
+
     public async Task<Guid[]> FindInterruptedUploadsAsync(CancellationToken cancellationToken)
     {
         await using var connection = await connections.OpenAsync(cancellationToken);

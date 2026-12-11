@@ -3,9 +3,12 @@ using System.ComponentModel.DataAnnotations;
 namespace TalentPipeline.Offboarding;
 
 // Change is Leave, Withdrawal, Completion, or Return (from leave). Reason is visible only to IBM Program Administrators.
+// StartDate and ExpectedReturnDate are optional and only meaningful for Leave requests.
 public sealed record ParticipationChangeRequest(
     [property: Required] string? Change,
-    [property: StringLength(1000)] string? Reason);
+    [property: StringLength(1000)] string? Reason,
+    DateOnly? StartDate,
+    DateOnly? ExpectedReturnDate);
 
 // Status is the mentor's derived status. Change is the open participation change, if any.
 public sealed record MentorParticipation(string Status, string? Change, DateTimeOffset? ReportedAt);

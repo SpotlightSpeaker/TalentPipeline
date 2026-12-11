@@ -108,6 +108,10 @@ public sealed partial class EventStore(SqlConnectionFactory connections, PilotIn
         if (inPersonCapacity < taken.InPerson || virtualCapacity < taken.Virtual)
             return EventAction.CapacityBelowRegistrations;
 
+        var newStartsAt = details.StartsAt.ToUniversalTime();
+        var newEndsAt = details.EndsAt.ToUniversalTime();
+        var timeChanged = newStartsAt != current.StartsAt || newEndsAt != current.EndsAt;
+
         var title = details.Title.Trim();
         await connection.ExecuteAsync(new CommandDefinition("""
             UPDATE dbo.PilotEvents
@@ -117,9 +121,21 @@ public sealed partial class EventStore(SqlConnectionFactory connections, PilotIn
             """, new
         {
             id, InstitutionId = institution.Id, title, Description = details.Description.Trim(),
-            StartsAt = details.StartsAt.ToUniversalTime(), EndsAt = details.EndsAt.ToUniversalTime(), format,
+            StartsAt = newStartsAt, EndsAt = newEndsAt, format,
             inPersonCapacity, virtualCapacity
         }, transaction: transaction, cancellationToken: cancellationToken));
+
+        // Notify registered and waitlisted participants when the event time changes.
+        if (timeChanged)
+        {
+            var now = clock.GetUtcNow();
+            var participants = await connection.QueryAsync<Guid>(new CommandDefinition("""
+                SELECT ParticipantId FROM dbo.EventRegistrations
+                WHERE EventId = @id AND Status IN ('Registered', 'Waitlisted');
+                """, new { id }, transaction: transaction, cancellationToken: cancellationToken));
+            await notifications.AddAsync(connection, transaction, participants, id, "EventTimeChanged",
+                $"The time of {title} has changed.", now, cancellationToken);
+        }
 
         // Added places go to the waitlist first.
         var edited = current with { Title = title, InPersonCapacity = inPersonCapacity, VirtualCapacity = virtualCapacity };

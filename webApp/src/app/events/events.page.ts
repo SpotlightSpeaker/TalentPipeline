@@ -103,6 +103,7 @@ export class EventsPage {
   }
 
   async withdraw(event: PilotEvent): Promise<void> {
+    if (!window.confirm(`Cancel your registration for ${event.title}?`)) return;
     await this.change(async () => {
       await firstValueFrom(this.api.withdraw(event.id));
       this.passes.update(({ [event.id]: _, ...rest }) => rest);

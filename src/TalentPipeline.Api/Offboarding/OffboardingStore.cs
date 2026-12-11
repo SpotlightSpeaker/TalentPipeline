@@ -76,6 +76,9 @@ internal sealed class OffboardingStore(SqlConnectionFactory connections, InAppNo
         if (change is null)
             return new(OffboardingResult.Invalid, Message: "Choose Leave, Withdrawal, Completion, or Return.");
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        // Date fields are only relevant for Leave; ignore them for other change types.
+        var startDate = change == ParticipationChanges.Leave ? request.StartDate : null;
+        var expectedReturnDate = change == ParticipationChanges.Leave ? request.ExpectedReturnDate : null;
 
         await using var connection = await connections.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -101,10 +104,10 @@ internal sealed class OffboardingStore(SqlConnectionFactory connections, InAppNo
             ELSE
                 UPDATE dbo.MentorProfiles SET ParticipationChange = @Change, IsParticipating = 0 WHERE MentorId = @MentorId;
 
-            INSERT dbo.MentorParticipationChanges (Id, MentorId, Change, Reason, ReportedAt)
-            VALUES (NEWID(), @MentorId, @Change, @Reason, @Now);
+            INSERT dbo.MentorParticipationChanges (Id, MentorId, Change, Reason, StartDate, ExpectedReturnDate, ReportedAt)
+            VALUES (NEWID(), @MentorId, @Change, @Reason, @StartDate, @ExpectedReturnDate, @Now);
             INSERT dbo.IdentityAudit (UserId, Action, Outcome) VALUES (@MentorId, 'MentorParticipationChanged', 'Succeeded');
-            """, new { mentorId, change, reason, now }, transaction, cancellationToken: cancellationToken));
+            """, new { mentorId, change, reason, startDate, expectedReturnDate, now }, transaction, cancellationToken: cancellationToken));
 
         // The reason stays out of notifications so only the offboarding view shows it.
         var administrators = await connection.QueryAsync<Guid>(new CommandDefinition("""
@@ -112,6 +115,20 @@ internal sealed class OffboardingStore(SqlConnectionFactory connections, InAppNo
             """, new { institutionId }, transaction, cancellationToken: cancellationToken));
         await notifications.AddAsync(connection, transaction, administrators, mentorId, "MentorParticipationChanged",
             $"{current.MentorName} {ParticipationChanges.Describe(change)}.", now, cancellationToken);
+
+        // Notify mentees when their mentor returns from leave so they know the mentorship has resumed.
+        if (change == ParticipationChanges.Return)
+        {
+            var menteeIds = await connection.QueryAsync<Guid>(new CommandDefinition("""
+                SELECT menteeProfile.UserId
+                FROM dbo.MentorAssignments assignment
+                JOIN dbo.MenteeProfiles menteeProfile ON menteeProfile.Id = assignment.MenteeProfileId
+                WHERE assignment.MentorId = @MentorId AND assignment.EndedAt IS NULL;
+                """, new { mentorId }, transaction, cancellationToken: cancellationToken));
+            await notifications.AddAsync(connection, transaction, menteeIds, mentorId, "MentorReturned",
+                $"Your mentor {current.MentorName} has returned and your mentorship has resumed.", now, cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return new(OffboardingResult.Saved,
             await ReadParticipationAsync(mentorId, institutionId, cancellationToken));

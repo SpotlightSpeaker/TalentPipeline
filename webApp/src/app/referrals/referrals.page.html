@@ -167,20 +167,22 @@
         <ul class="tile-list">
           @for (item of inbox(); track item.id) {
             <li class="tile grid gap-5 p-5 [overflow-wrap:anywhere] sm:p-6"
-              [attr.aria-label]="item.menteeName + (item.posting ? ': ' + item.posting.title : '')">
+              [attr.aria-label]="item.menteeName + ': ' + item.jobTitle">
               <div class="flex items-start justify-between gap-3">
-                <h3 class="m-0 text-lg/snug">{{ item.menteeName }}@if (item.posting) {: {{ item.posting.title }}}</h3>
+                <h3 class="m-0 text-lg/snug">{{ item.menteeName }}: {{ item.jobTitle }}</h3>
                 <span class="tag shrink-0 whitespace-normal" [class]="statusTone(item.status)">{{ statusLabel(item.status) }}</span>
               </div>
 
               <div class="grid items-start gap-5 md:has-[>section]:grid-cols-[minmax(0,3fr)_minmax(14rem,2fr)]">
                 <div class="grid min-w-0 gap-3">
+                  @if (item.requisitionId) {
+                    <p class="meta m-0">Requisition {{ item.requisitionId }}</p>
+                  }
                   @if (item.posting; as posting) {
                     <p class="cluster m-0">
                       <a class="font-medium" [href]="posting.postingUrl" target="_blank" rel="noopener noreferrer">Official posting<span
                         class="visually-hidden"> (opens in a new tab)</span></a>
                       @if (posting.isExternal) { <span class="tag teal">External listing</span> }
-                      @if (posting.requisitionId) { <span class="meta">Requisition {{ posting.requisitionId }}</span> }
                     </p>
                     @if (posting.description) {
                       <details>
@@ -189,7 +191,7 @@
                       </details>
                     }
                   } @else {
-                    <p class="meta m-0">This request is closed. The posting, note, and resume are no longer shared with you.</p>
+                    <p class="meta m-0">This request is closed. The note and resume are no longer shared with you.</p>
                   }
                   @if (item.note) {
                     <blockquote class="m-0 rounded-lg border-l-[3px] border-line-strong bg-surface-2 px-4 py-3">

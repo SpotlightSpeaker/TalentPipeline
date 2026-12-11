@@ -4,6 +4,7 @@ using System.Text.Json;
 using Dapper;
 using TalentPipeline.Infrastructure;
 using TalentPipeline.MenteeProfiles;
+using TalentPipeline.Notifications;
 using TalentPipeline.Profiles;
 
 namespace TalentPipeline.Matching;
@@ -27,7 +28,8 @@ internal static class MentorAssignmentRules
     public static bool RequiresReason(decimal score) => score < LowScoreThreshold;
 }
 
-internal sealed class MatchingStore(SqlConnectionFactory connections)
+internal sealed class MatchingStore(SqlConnectionFactory connections, InAppNotificationStore notifications,
+    TimeProvider clock)
 {
     private const string Unmatched = "UnMatched";
 
@@ -52,14 +54,18 @@ internal sealed class MatchingStore(SqlConnectionFactory connections)
         var row = await connection.QuerySingleOrDefaultAsync<StudentRequestRow>(new CommandDefinition($"""
             SELECT CAST(CASE WHEN {EligibleMentee} AND request.Id IS NULL
                 THEN 1 ELSE 0 END AS bit) AS CanRequest, request.Id AS RequestId, request.RequestedAt,
-                profile.MatchStatus AS Status
+                profile.MatchStatus AS Status,
+                mentor.UserName AS AssignedMentorName
             FROM dbo.MenteeProfiles profile
             LEFT JOIN dbo.MatchRequests request ON request.MenteeProfileId = profile.Id
                 AND request.InstitutionId = profile.InstitutionId
+            LEFT JOIN dbo.MentorAssignments assignment ON assignment.MenteeProfileId = profile.Id
+                AND assignment.EndedAt IS NULL
+            LEFT JOIN dbo.PilotUsers mentor ON mentor.Id = assignment.MentorId
             WHERE profile.UserId = @UserId AND profile.InstitutionId = @InstitutionId;
             """, new { userId, institutionId }, cancellationToken: cancellationToken));
         return new(row?.CanRequest ?? false, row?.RequestId is { } requestId
-            ? new(requestId, row.RequestedAt!.Value) : null, row?.Status ?? Unmatched);
+            ? new(requestId, row.RequestedAt!.Value) : null, row?.Status ?? Unmatched, row?.AssignedMentorName);
     }
 
     public async Task<MatchRequestReceipt?> CreateRequestAsync(Guid userId, Guid institutionId,
@@ -258,9 +264,34 @@ internal sealed class MatchingStore(SqlConnectionFactory connections)
             request!.MenteeProfileId, assignment, cancellationToken);
         if (assignmentRefusal is not null)
             return assignmentRefusal;
+
+        // Notify the mentee and mentor that they have been matched.
+        var now = clock.GetUtcNow();
+        var parties = await connection.QueryAsync<AssignmentParty>(new CommandDefinition("""
+            SELECT menteeProfile.UserId AS MenteeId, mentee.UserName AS MenteeName,
+                   mentor.UserName AS MentorName
+            FROM dbo.MenteeProfiles menteeProfile
+            JOIN dbo.PilotUsers mentee ON mentee.Id = menteeProfile.UserId
+            JOIN dbo.PilotUsers mentor ON mentor.Id = @MentorId
+            WHERE menteeProfile.Id = @MenteeProfileId;
+            """, new { request.MenteeProfileId, assignment.MentorId }, transaction,
+            cancellationToken: cancellationToken));
+        if (parties.SingleOrDefault() is { } party)
+        {
+            await notifications.AddAsync(connection, transaction,
+                [
+                    new InAppNotice(party.MenteeId, requestId, "MentorAssigned",
+                        $"A mentor has been assigned to you: {party.MentorName}."),
+                    new InAppNotice(assignment.MentorId, requestId, "MenteeAssigned",
+                        $"You have been matched with a new mentee: {party.MenteeName}.")
+                ], now, cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return DecisionOutcome.Saved;
     }
+
+    private sealed record AssignmentParty(Guid MenteeId, string MenteeName, string MentorName);
 
     // The assignment rule shared by initial matching and reassignment. The caller holds update locks on the request and
     // the mentee profile and has confirmed the ranking is current. Rechecks that the mentor is on the ranking, that a
@@ -423,7 +454,8 @@ internal sealed class MatchingStore(SqlConnectionFactory connections)
 
     private static string WriteJson<T>(T value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
 
-    private sealed record StudentRequestRow(bool CanRequest, Guid? RequestId, DateTimeOffset? RequestedAt, string Status);
+    private sealed record StudentRequestRow(bool CanRequest, Guid? RequestId, DateTimeOffset? RequestedAt, string Status,
+        string? AssignedMentorName);
 
     private sealed record RankingRow(Guid RankingId, string FormulaVersion, string WeightsJson, byte[] FreshnessHash,
         DateTimeOffset CreatedAt);

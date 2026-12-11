@@ -21,12 +21,12 @@
     <div class="ml-auto flex items-center gap-1 sm:gap-3">
       <span class="flex items-center gap-2.5">
         <span class="grid size-8 place-items-center rounded-full bg-brand-soft-2 text-sm font-semibold text-brand-ink" aria-hidden="true">
-          {{ account.username.charAt(0).toUpperCase() }}
-        </span>
-        <span class="hidden leading-tight sm:grid">
-          <span class="text-sm font-medium text-ink">{{ account.username }}</span>
-          <span class="text-xs text-ink-3">{{ roleLabel() }}</span>
-        </span>
+            {{ account.displayName.charAt(0).toUpperCase() }}
+          </span>
+          <span class="hidden leading-tight sm:grid">
+            <span class="text-sm font-medium text-ink">{{ account.displayName }}</span>
+            <span class="text-xs text-ink-3">{{ roleLabel() }}</span>
+          </span>
       </span>
       <button class="inline-flex h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-ink-2 hover:bg-surface-hover hover:text-ink disabled:cursor-wait disabled:text-ink-3"
         type="button" [disabled]="signingOut()" (click)="signOut()">

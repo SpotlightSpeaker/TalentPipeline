@@ -82,6 +82,7 @@ public static class MenteeProfileEndpoints
             .DisableAntiforgery();
         profile.MapPut("/resumes/{uploadId:guid}/draft", ReviseAsync).WithName("MenteeProfile_Revise");
         profile.MapPost("/resumes/{uploadId:guid}/approve", ApproveAsync).WithName("MenteeProfile_Approve");
+        profile.MapDelete("/draft", DiscardDraftAsync).WithName("MenteeProfile_DiscardDraft");
     }
 
     private static async Task<Ok<MenteeProfileResponse>> ReadAsync(ClaimsPrincipal caller, MenteeProfileStore store,
@@ -142,6 +143,15 @@ public static class MenteeProfileEndpoints
     private static async Task<Results<NoContent, Conflict>> ApproveAsync(Guid uploadId, ResumeDraftApproval request, ClaimsPrincipal caller,
         MenteeProfileStore store, CancellationToken cancellationToken) =>
         await store.ApproveAsync(GetOwner(caller), uploadId, request.Revision, cancellationToken) ? TypedResults.NoContent() : TypedResults.Conflict();
+
+    private static async Task<Results<NoContent, NotFound, Conflict>> DiscardDraftAsync(ClaimsPrincipal caller,
+        MenteeProfileStore store, CancellationToken cancellationToken) =>
+        await store.DiscardDraftAsync(GetOwner(caller), cancellationToken) switch
+        {
+            DiscardDraftResult.Success => TypedResults.NoContent(),
+            DiscardDraftResult.NoApprovedProfile => TypedResults.Conflict(),
+            _ => TypedResults.NotFound(),
+        };
 
     private static MenteeProfileOwner GetOwner(ClaimsPrincipal caller) => new(
         caller.UserId(),

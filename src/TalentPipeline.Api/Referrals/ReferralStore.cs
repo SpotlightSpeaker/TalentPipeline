@@ -19,7 +19,8 @@ public sealed class ReferralStore(SqlConnectionFactory connections, TimeProvider
     private ReferralOptions Settings => options.Value;
 
     private const string RequestColumns = """
-        r.Id, r.OpportunityId, r.MenteeId, o.Title AS OpportunityTitle, r.Status, r.Note, r.DeclineReason,
+        r.Id, r.OpportunityId, r.MenteeId, o.Title AS OpportunityTitle, o.RequisitionId AS OpportunityRequisitionId,
+        r.Status, r.Note, r.DeclineReason,
         r.MatchFactorJson, att.FileFormat, att.SizeBytes, att.UploadedAt, att.DeletedAt, att.DeletionReason,
         mentor.UserName AS MentorName, mentee.UserName AS MenteeName,
         CAST(CASE WHEN r.ClosedAt IS NULL AND a.EndedAt IS NULL THEN 1 ELSE 0 END AS bit) AS MentorHasAccess,
@@ -421,11 +422,12 @@ public sealed class ReferralStore(SqlConnectionFactory connections, TimeProvider
         CancellationToken cancellationToken)
     {
         if (!row.MentorHasAccess)
-            return new(row.Id, row.MenteeName, row.Status, row.DeclineReason, row.CreatedAt, row.ClosedAt, null, null, null,
-                null, History(row));
+            return new(row.Id, row.MenteeName, row.Status, row.DeclineReason, row.CreatedAt, row.ClosedAt,
+                row.OpportunityTitle, row.OpportunityRequisitionId, null, null, null, null, History(row));
         // The mentee shared this posting through the request, so it is read with the mentee's visibility.
         var posting = await opportunities.GetAsync(row.OpportunityId, institutionId, row.MenteeId, false, cancellationToken);
-        return new(row.Id, row.MenteeName, row.Status, row.DeclineReason, row.CreatedAt, row.ClosedAt, posting, row.Note,
+        return new(row.Id, row.MenteeName, row.Status, row.DeclineReason, row.CreatedAt, row.ClosedAt,
+            row.OpportunityTitle, row.OpportunityRequisitionId, posting, row.Note,
             MatchFactor(row), Attachment(row), History(row));
     }
 
@@ -444,7 +446,8 @@ public sealed class ReferralStore(SqlConnectionFactory connections, TimeProvider
 
     private sealed record LockedRequest(Guid Id, string Status, Guid MenteeId, Guid MentorId, Guid ApplicationId);
 
-    private sealed record RequestRow(Guid Id, Guid OpportunityId, Guid MenteeId, string OpportunityTitle, string Status,
+    private sealed record RequestRow(Guid Id, Guid OpportunityId, Guid MenteeId, string OpportunityTitle,
+        string? OpportunityRequisitionId, string Status,
         string Note, string? DeclineReason, string MatchFactorJson, string FileFormat, int SizeBytes,
         DateTimeOffset UploadedAt, DateTimeOffset? DeletedAt, string? DeletionReason, string MentorName, string MenteeName,
         bool MentorHasAccess, DateTimeOffset CreatedAt, DateTimeOffset? ClosedAt, string? HistoryJson);

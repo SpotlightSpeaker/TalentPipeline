@@ -25,6 +25,7 @@ export class MentorRecommendationsPage {
 
   readonly requests = signal<MatchRequestSummary[] | null>(null);
   readonly review = signal<MentorRankingReview | null>(null);
+  readonly state = signal<'loading' | 'ready' | 'denied'>('loading');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly status = signal('');
@@ -40,7 +41,23 @@ export class MentorRecommendationsPage {
   });
 
   constructor() {
-    void this.loadRequests();
+    void this.initialLoad();
+  }
+
+  private async initialLoad(): Promise<void> {
+    try {
+      this.requests.set(await firstValueFrom(this.api.listRequests()));
+      this.state.set('ready');
+    } catch (error) {
+      if (error instanceof ApiException && error.status === 401) {
+        await this.router.navigateByUrl('/sign-in');
+      } else if (error instanceof ApiException && error.status === 403) {
+        this.state.set('denied');
+      } else {
+        this.state.set('ready');
+        this.error.set('Match requests could not be loaded.');
+      }
+    }
   }
 
   factorLabel(factor: string): string {
@@ -112,9 +129,7 @@ export class MentorRecommendationsPage {
   }
 
   private async loadRequests(): Promise<void> {
-    await this.perform(async () => {
-      this.requests.set(await firstValueFrom(this.api.listRequests()));
-    }, 'Match requests could not be loaded.');
+    this.requests.set(await firstValueFrom(this.api.listRequests()));
   }
 
   private async perform(action: () => Promise<void>, fallback: string): Promise<void> {
@@ -128,7 +143,7 @@ export class MentorRecommendationsPage {
       if (error instanceof ApiException && error.status === 401) {
         await this.router.navigateByUrl('/sign-in');
       } else if (error instanceof ApiException && error.status === 403) {
-        this.error.set('Your account cannot review mentor recommendations.');
+        this.state.set('denied');
       } else if (error instanceof ApiException && error.status === 409) {
         this.error.set((error.result as ProblemDetails | undefined)?.title ?? fallback);
       } else if (error instanceof ApiException && error.status === 400) {

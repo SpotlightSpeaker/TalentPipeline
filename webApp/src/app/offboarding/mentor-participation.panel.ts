@@ -47,6 +47,16 @@ const changeLabels: Record<string, string> = {
                 }
               </select>
             </div>
+            @if (change === 'Leave') {
+              <div class="field">
+                <label for="participation-start-date">Start date (optional)</label>
+                <input id="participation-start-date" name="startDate" type="date" [(ngModel)]="startDate">
+              </div>
+              <div class="field">
+                <label for="participation-return-date">Expected return date (optional)</label>
+                <input id="participation-return-date" name="expectedReturnDate" type="date" [(ngModel)]="expectedReturnDate">
+              </div>
+            }
             @if (change && change !== 'Return') {
               <div class="field">
                 <label for="participation-reason">Reason (optional)</label>
@@ -73,6 +83,8 @@ export class MentorParticipationPanel {
   readonly error = signal('');
   change = '';
   reason = '';
+  startDate = '';
+  expectedReturnDate = '';
 
   constructor() {
     void this.load();
@@ -109,6 +121,7 @@ export class MentorParticipationPanel {
 
   async report(): Promise<void> {
     if (!this.change || this.busy()) return;
+    if (this.change === 'Withdrawal' && !window.confirm('Are you sure you want to withdraw from the program? This cannot be undone.')) return;
     this.busy.set(true);
     this.status.set('');
     this.error.set('');
@@ -116,10 +129,14 @@ export class MentorParticipationPanel {
       this.participation.set(await firstValueFrom(this.api.reportParticipationChange({
         change: this.change,
         reason: this.change === 'Return' ? undefined : this.reason.trim() || undefined,
+        startDate: this.change === 'Leave' ? this.startDate || undefined : undefined,
+        expectedReturnDate: this.change === 'Leave' ? this.expectedReturnDate || undefined : undefined,
       })));
       this.status.set('Participation change reported.');
       this.change = '';
       this.reason = '';
+      this.startDate = '';
+      this.expectedReturnDate = '';
       this.changed.emit();
     } catch (error) {
       const title = error instanceof ApiException ? (error.result as { title?: string } | null)?.title : undefined;

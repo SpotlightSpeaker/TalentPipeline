@@ -10,3 +10,4 @@ artifacts/
 *.user
 *.suo
 **/.e2e/
+build-check/

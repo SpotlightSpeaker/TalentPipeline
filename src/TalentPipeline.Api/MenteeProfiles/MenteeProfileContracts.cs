@@ -29,3 +29,5 @@ public sealed record MenteeProfessionalEvidence
 internal readonly record struct MenteeProfileOwner(Guid UserId, Guid InstitutionId);
 
 internal readonly record struct ResumeExtraction(MenteeProfessionalEvidence? Draft, string? FailureReason);
+
+internal enum DiscardDraftResult { Success, NoDraft, NoApprovedProfile }

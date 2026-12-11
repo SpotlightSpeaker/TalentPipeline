@@ -1,4 +1,12 @@
 <section class="page">
+  @if (state() === 'denied') {
+    <header class="page-header">
+      <h1>Access denied</h1>
+      <p class="page-description">Only IBM Program Administrators can review mentor recommendations.</p>
+    </header>
+  } @else if (state() === 'loading') {
+    <p class="meta" role="status">Loading mentor recommendations…</p>
+  } @else {
   <header class="page-header">
     <h1>Mentor recommendations</h1>
     <p class="page-description">
@@ -256,4 +264,5 @@
       </div>
     }
   </div>
+  }
 </section>

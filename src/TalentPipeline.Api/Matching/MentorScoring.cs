@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using TalentPipeline.MenteeProfiles;
 using TalentPipeline.Profiles;
 
@@ -9,13 +8,7 @@ internal sealed record MentorScoringEvidence(string BusinessUnit, string Primary
 
 internal static partial class MentorScoring
 {
-    private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
-    {
-        "about", "and", "are", "for", "from", "has", "have", "help", "in", "into", "of", "on", "or", "the",
-        "their", "to", "want", "with"
-    };
-
-    // The denominator is the mentee's distinct approved terms. Only whole words count in text factors.
+    // The denominator is the mentee's distinct approved terms. Only canonical vocabulary terms count in text factors.
     public static (decimal Score, MentorFactorScore[] Factors) Score(MenteeProfessionalEvidence mentee,
         MentorScoringEvidence mentor, MatchingWeights weights)
     {
@@ -37,9 +30,9 @@ internal static partial class MentorScoring
         SkillVocabulary.Normalize(labels).Select(term => term.Label).ToArray();
 
     private static string[] Terms(IEnumerable<string> values) => values
-        .SelectMany(value => Word().Matches(value.ToLowerInvariant()).Select(match => match.Value))
-        .Where(term => term.Length > 1 && !StopWords.Contains(term))
-        .Distinct(StringComparer.Ordinal).ToArray();
+        .SelectMany(value => SkillVocabulary.FindMentions(value)
+            .Select(SkillVocabulary.Canonical))
+        .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     private static MentorFactorScore Overlap(string factor, string evidence, string[] mentee, string[] mentor)
     {
@@ -81,7 +74,4 @@ internal static partial class MentorScoring
     }
 
     private static decimal Round(decimal score) => Math.Round(score, 2, MidpointRounding.AwayFromZero);
-
-    [GeneratedRegex(@"[\p{L}\p{N}]+(?:[+#]+)?", RegexOptions.NonBacktracking)]
-    private static partial Regex Word();
 }

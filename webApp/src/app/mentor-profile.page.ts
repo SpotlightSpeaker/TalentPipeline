@@ -7,6 +7,18 @@ import { MentorHandoversPanel } from './offboarding/mentor-handovers.panel';
 import { MentorParticipationPanel } from './offboarding/mentor-participation.panel';
 import { Icon } from './shell/icon';
 
+/** Maps a raw mentor matching status code to a human-readable label. */
+export function mentorStatusLabel(status: string): string {
+  if (status === 'UnMatched') return 'Not matched yet';
+  if (status === 'InActive') return 'Not participating';
+  const m = status.match(/^Matched(\d+)$/);
+  if (m) {
+    const n = Number(m[1]);
+    return n === 1 ? 'Matched with 1 mentee' : `Matched with ${n} mentees`;
+  }
+  return status;
+}
+
 const fieldLabels: Record<string, string> = {
   BusinessUnit: 'Business unit',
   PrimaryMajor: 'Primary major',
@@ -42,6 +54,10 @@ export class MentorProfilePage {
     if (!profile || profile.status === 'InActive') return '';
     return profile.availableSlots > 0 ? 'green' : 'blue';
   });
+
+  statusLabel(status: string): string {
+    return mentorStatusLabel(status);
+  }
 
   businessUnit = '';
   primaryMajor = '';

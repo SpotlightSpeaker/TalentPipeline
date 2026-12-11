@@ -1,0 +1,193 @@
+Bugs and fixes
+Add one row per problem found, with a screenshot below the table when it helps.
+#
+Test #
+Page and account
+What went wrong
+Suggested fix
+Severity
+Status
+1
+6
+Dashboard and top bar, Vanessa and Mila
+Shows a username (Mila) or, if the username was left blank at sign-up, the email address (Vanessa) instead of a name. Sign-up never asks for a name. Still the same after their profiles were saved.
+Ask for first and last name at sign-up and show it
+Low
+Open
+2
+8
+Mentee profile, Vanessa
+Details on the resume were not extracted, though the app supports the terms: HTML and CSS (written HTML5 and CSS3), Internship, Information technology, Bachelor's degree, and 2 years of experience. Experience, background and years are blank.
+Map similar wording to supported terms (HTML5 to HTML, Intern to Internship) and read years from the summary
+Medium
+Open
+3
+8
+Mentee profile, supported terms lists
+The term lists are mostly tech. There is nothing for marketing, and Jira is missing, so non-tech students get nearly empty profiles. Tested with a made-up marketing resume: only 2 of 10 skills were kept (Excel and Public speaking), and the marketing major was dropped.
+Add terms for other majors, or let students add their own
+Medium
+Open
+4
+7
+Mentee profile, Vanessa
+After Save draft, the "Draft saved" message appears at the top of the page, out of view of the button, so it looks like nothing happened.
+Show the message next to the button, or scroll up to it
+Low
+Open
+5
+7
+Mentor profile, Mila
+Java, C++ and React are marked "Needs review" for a mentor, but the student profile accepts all three. NoSQL, Microservices and Code review are marked too. Only Python and SQL were accepted. Matching still counted Java, C++ and React, so the label is misleading.
+Use the same skills list for mentors and students
+Low
+Open
+6
+2
+Public sign-up page, Joseph and David
+Anyone can sign up as an IBM Program Administrator or University Administrator and get that role's full access. That includes participants' email addresses, assigning mentors and the scoring formula page.
+Remove admin roles from public sign-up, or require an existing admin to approve them
+High
+Open
+7
+15
+IBM admin menu, Joseph
+No page to suspend or manage accounts, or to change security settings. The requirements give both to the IBM admin.
+Add a user management page, or confirm it is out of scope for the pilot
+Medium
+Open
+8
+14
+IBM admin pages, David, Vanessa and Mila
+Blocked pages show a "your account cannot" message but still display parts of the page. Scoring versions shows its form and buttons, feedback review shows Summarize comments, and matching and offboarding still say "Loading". No private data was shown.
+Show only the Access denied page, like the dashboards do
+Low
+Open
+9
+16
+University admin menu, David
+No page to upload users (CSV or Excel), create profiles or see audit logs. The requirements give all three to the University admin.
+Add these pages, or confirm they are out of scope for the pilot
+Medium
+Open
+10
+1
+All menus, all accounts
+There is no settings page. Vanessa's username was left blank by mistake at sign-up, and there is no page where she can add it later.
+Add a settings page where people can change their username, password and other account details
+Medium
+Open
+11
+12
+Notifications, Vanessa and Mila
+No notification in the app when a mentor was assigned, though the page says it covers mentorship updates. The mentee profile says a mentor was assigned but not who. The same happened when Jordan was matched with Mila. Email not checked.
+Notify both people when a match is made, and show the mentor on the mentee profile
+Medium
+Open
+12
+16
+Notifications, Mila
+The meeting notification says 16:10 UTC, but the meetings page says 11:10 AM for the same meeting. People could confirm or look for the wrong time.
+Show local time in notifications too
+Low
+Open
+13
+12
+Mentor profile, Mila
+Matching status reads "Matched1" (and "UnMatched" before the match), which looks like an internal code.
+Use plain wording, such as "Matched with 1 mentee" and "Not matched yet"
+Low
+Open
+14
+3
+Public sign-up page
+Signing up with a used email shows two errors, "Username ... is already taken" and "Email ... is already taken", for the same address. It also confirms to anyone that the email has an account, which the password reset page avoids.
+Show one message that does not confirm whether the account exists
+Low
+Open
+15
+5
+Forgot password, Vanessa
+The page says a reset link was sent if the account matches, but no email arrived. With no settings page either (bug 10), someone who forgets their password is locked out. Tested with a Gmail plus address (ibmbob473+vanessa@gmail.com), not yet with a regular one.
+Check that the app's email sending is set up, and look in the server logs for this request
+High
+Open
+16
+9
+Mentee profile, New Resume6.pdf and New Resume (5).txt
+Salesforce was listed as a skill, but on this resume it is only a past employer.
+Do not count company names in the job history as skills
+Low
+Open
+17
+10
+Mentee profile, Vanessa
+After uploading another resume there is no way to discard the new draft. The only buttons are Approve profile and Save draft, so the page keeps saying 3 of 4 steps done.
+Add a Discard draft button that goes back to the approved profile
+Low
+Open
+18
+16
+Events, Vanessa
+Cancel registration works on one click with no "Are you sure?". Afterward there is no button to register again or join the waitlist, so a mistaken click cannot be undone.
+Ask for confirmation, and let people register again or join the waitlist
+Medium
+Open
+19
+16
+Referrals, Mila
+Once a referral is recorded as submitted or declined, the mentor's page no longer says which job it was for. Hiding the resume and note looks intended, but a mentor with several referrals could not tell them apart.
+Keep the job title and requisition number on closed referrals
+Low
+Open
+20
+17
+Mentor recommendations, Joseph
+Professional background is compared word by word. Sam (bachelor of science) got 50 out of 100 for Taylor (bachelor of arts) just because both contain the word "bachelor".
+Compare whole terms, or ignore common words like bachelor
+Low
+Open
+21
+18
+Mentor profile, Mila
+Withdrawing from the program goes through as soon as Report change is clicked, with no "Are you sure?". Afterward the Participation changes section has no button to undo it.
+Ask for confirmation, and give mentors or admins a way to undo it
+Medium
+Open
+22
+20
+Events and notifications, Mila
+Joseph changed the time of an event Mila was registered for, and Mila got no notification in the app. People could arrive at the wrong time. Email not checked.
+Notify everyone registered when an event's time changes
+Medium
+Open
+23
+18
+Mentorship meetings, Sam and Vanessa
+After Vanessa moved to Sam, her confirmed meeting with Mila is gone from the meetings page for both of them. The requirements say the new mentor should see the meeting history.
+Show past meetings to the student and the new mentor
+Medium
+Open
+24
+23
+Notifications, Vanessa
+Vanessa was told her mentorship was paused, but not that Sam came back. Her latest notification still says it is paused.
+Notify students when their mentor returns
+Medium
+Open
+25
+23
+Mentor profile, Sam
+The leave form has no start or return date. The requirements treat short and long leaves differently, and an admin can't tell them apart.
+Ask for a start date and an expected return date
+Low
+Open
+26
+23
+Mentorship meetings, Sam
+While both matches were paused, the page still said "Current match" and showed the Report a meeting form, with no sign of the pause.
+Show "Paused" on paused matches
+Low
+Open
+
+

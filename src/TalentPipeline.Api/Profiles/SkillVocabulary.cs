@@ -37,7 +37,84 @@ public static class SkillVocabulary
         ["Cloud Computing"] = "Cloud Computing",
         ["Research"] = "Research",
         ["Consulting"] = "Consulting",
-        ["Product Management"] = "Product Management"
+        ["Product Management"] = "Product Management",
+
+        // Marketing
+        ["SEO"] = "SEO",
+        ["Search Engine Optimization"] = "SEO",
+        ["SEM"] = "SEM",
+        ["Search Engine Marketing"] = "SEM",
+        ["Content Marketing"] = "Content Marketing",
+        ["Social Media"] = "Social Media",
+        ["Social Media Marketing"] = "Social Media",
+        ["Brand Management"] = "Brand Management",
+        ["Digital Marketing"] = "Digital Marketing",
+        ["Email Marketing"] = "Email Marketing",
+        ["Copywriting"] = "Copywriting",
+        ["Market Research"] = "Market Research",
+        ["Google Analytics"] = "Google Analytics",
+        ["Google Ads"] = "Google Ads",
+        ["Advertising"] = "Advertising",
+
+        // Project management tools & methodologies
+        ["Agile"] = "Agile",
+        ["Scrum"] = "Scrum",
+        ["Kanban"] = "Kanban",
+        ["Jira"] = "Jira",
+        ["Confluence"] = "Confluence",
+        ["PMP"] = "PMP",
+        ["Stakeholder Management"] = "Stakeholder Management",
+
+        // Business tools
+        ["Excel"] = "Excel",
+        ["Microsoft Excel"] = "Excel",
+        ["PowerPoint"] = "PowerPoint",
+        ["Microsoft PowerPoint"] = "PowerPoint",
+        ["Salesforce"] = "Salesforce",
+        ["HubSpot"] = "HubSpot",
+        ["Tableau"] = "Tableau",
+        ["Power BI"] = "Power BI",
+        ["Trello"] = "Trello",
+        ["Asana"] = "Asana",
+        ["Microsoft Office"] = "Microsoft Office",
+        ["Google Workspace"] = "Google Workspace",
+        ["G Suite"] = "Google Workspace",
+
+        // Business and finance
+        ["Accounting"] = "Accounting",
+        ["Finance"] = "Finance",
+        ["Financial Analysis"] = "Financial Analysis",
+        ["Budgeting"] = "Budgeting",
+        ["Forecasting"] = "Forecasting",
+        ["Audit"] = "Audit",
+        ["Compliance"] = "Compliance",
+        ["Risk Management"] = "Risk Management",
+        ["Economics"] = "Economics",
+
+        // General / soft skills
+        ["Public Speaking"] = "Public Speaking",
+        ["Leadership"] = "Leadership",
+        ["Communication"] = "Communication",
+        ["Teamwork"] = "Teamwork",
+        ["Problem Solving"] = "Problem Solving",
+        ["Critical Thinking"] = "Critical Thinking",
+        ["Time Management"] = "Time Management",
+        ["Presentation"] = "Presentation",
+
+        // Majors / fields of study
+        ["Marketing"] = "Marketing",
+        ["Business Administration"] = "Business Administration",
+        ["Human Resources"] = "Human Resources",
+        ["Operations Management"] = "Operations Management",
+        ["Communications"] = "Communications",
+
+        // Design tools
+        ["Figma"] = "Figma",
+        ["Sketch"] = "Sketch",
+        ["Adobe Creative Suite"] = "Adobe Creative Suite",
+        ["Photoshop"] = "Photoshop",
+        ["InDesign"] = "InDesign",
+        ["Illustrator"] = "Illustrator",
     };
 
     private static readonly Regex AliasMatcher = new(

@@ -8,7 +8,8 @@ internal static partial class ResumeRedaction
 
     private static readonly Dictionary<Section, EvidenceTerms> Terms = new()
     {
-        [Section.Skills] = new("Python", "Java", "JavaScript", "TypeScript", "C#", "C++", ".NET", "SQL", "SQL Server",
+        [Section.Skills] = new(
+            ["Python", "Java", "JavaScript", "TypeScript", "C#", "C++", ".NET", "SQL", "SQL Server",
             "PostgreSQL", "MySQL", "MongoDB", "SQLite", "Oracle Database", "HTML", "CSS", "React", "Angular",
             "Vue.js", "Node.js", "PowerShell", "Linux", "Git", "GitHub", "Docker", "Kubernetes", "Terraform",
             "AWS", "Azure", "Google Cloud", "Excel", "Power BI", "Tableau", "Figma", "R programming", "COBOL",
@@ -19,7 +20,12 @@ internal static partial class ResumeRedaction
             "Cloud computing", "Cybersecurity", "Network security", "Risk management", "Technical writing",
             "Project management", "Program management", "Product management", "Software testing", "Quality assurance",
             "Agile", "Scrum", "Leadership", "People management", "Team development", "Communication",
-            "Presentation", "Collaboration", "Problem solving", "Public speaking", "Financial modeling"),
+            "Presentation", "Collaboration", "Problem solving", "Public speaking", "Financial modeling"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["HTML5"] = "HTML", ["HTML 5"] = "HTML",
+                ["CSS3"] = "CSS", ["CSS 3"] = "CSS"
+            }),
         [Section.CareerGoals] = new("Software engineering", "Data science", "Data engineering", "Business analytics",
             "Cloud engineering", "Cybersecurity", "Product management", "UX design", "Project management",
             "Program management", "Financial analysis", "Research", "Entrepreneurship", "Technical leadership",
@@ -30,19 +36,32 @@ internal static partial class ResumeRedaction
             "Program manager", "UX designer", "Research assistant", "Teaching assistant", "Software engineering",
             "Information technology", "Financial services", "Manufacturing", "Retail", "Healthcare technology",
             "Education technology", "Consulting", "Engineering", "Software development", "Data analytics"),
-        [Section.Experience] = new("Internship", "Coaching", "Training", "Mentoring", "Team leadership", "User interviews",
+        [Section.Experience] = new(
+            ["Internship", "Coaching", "Training", "Mentoring", "Team leadership", "User interviews",
             "Research", "Software development", "Application development", "Data analysis", "Data visualization",
             "Dashboard development", "Database design", "Statistical analysis", "Machine learning", "Automation",
             "Quality assurance", "Testing", "Technical writing", "Stakeholder management", "Process improvement",
-            "Project delivery", "Incident response", "Systems administration", "Volunteer experience"),
+            "Project delivery", "Incident response", "Systems administration", "Volunteer experience"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Intern"] = "Internship", ["Internship experience"] = "Internship"
+            }),
         [Section.Interests] = new("Software engineering", "Data science", "Data visualization", "Open source", "Accessibility",
             "Machine learning", "Robotics", "Entrepreneurship", "Cybersecurity", "Cloud computing", "Product design",
             "UX design", "Research", "Technical leadership", "Sustainability", "Financial technology"),
-        [Section.Education] = new("Computer science", "Information systems", "Software engineering", "Data science",
+        [Section.Education] = new(
+            ["Computer science", "Information systems", "Software engineering", "Data science",
             "Business administration", "Mathematics", "Statistics", "Information technology", "Cybersecurity",
-            "Electrical engineering", "Mechanical engineering", "Bachelor of science", "Bachelor of arts", "Bachelor's degree",
-            "Master of science", "Master of arts", "Master's degree", "Associate degree", "Doctorate", "PhD", "BSc", "MSc",
-            "AWS Certified Cloud Practitioner", "CompTIA Security+", "Project Management Professional", "Certified ScrumMaster")
+            "Electrical engineering", "Mechanical engineering", "Bachelor's degree",
+            "Master's degree", "Associate degree", "Doctorate", "PhD", "BSc", "MSc",
+            "AWS Certified Cloud Practitioner", "CompTIA Security+", "Project Management Professional", "Certified ScrumMaster"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Bachelor of science"] = "Bachelor's degree", ["Bachelor of arts"] = "Bachelor's degree",
+                ["Bachelor of Science"] = "Bachelor's degree", ["Bachelor of Arts"] = "Bachelor's degree",
+                ["Master of science"] = "Master's degree", ["Master of arts"] = "Master's degree",
+                ["Master of Science"] = "Master's degree", ["Master of Arts"] = "Master's degree"
+            })
     };
 
     private static readonly Dictionary<string, Section> Headings = new(StringComparer.OrdinalIgnoreCase)
@@ -110,7 +129,8 @@ internal static partial class ResumeRedaction
             found[currentSection.Value].AddRange(Terms[currentSection.Value].Find(line));
             if (currentSection is Section.ProfessionalBackground or Section.Experience)
             {
-                found[Section.Skills].AddRange(Terms[Section.Skills].Find(line));
+                if (currentSection is not Section.Experience || !EmployerLine().IsMatch(line))
+                    found[Section.Skills].AddRange(Terms[Section.Skills].Find(line));
                 foreach (Match duration in Years().Matches(line))
                 {
                     var years = int.Parse(duration.Groups["years"].Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -160,8 +180,13 @@ internal static partial class ResumeRedaction
     [GeneratedRegex(@"@|https?://|\bwww\.|\b(?:\d[\s().-]*){7,}\b|\b(?:born|diagnosed|pronouns|married|citizen of|date of birth)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PrivateValue();
 
-    [GeneratedRegex(@"(?<![\d.+–-])(?<years>\d{1,2})\s+years?\s+of\s+(?:professional\s+|work\s+)?experience\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\d.+–-])(?<years>\d{1,2})\+?\s+years?\s+(?:of\s+(?:professional\s+|work\s+)?)?experience\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Years();
+
+    // Matches employer/company header lines in a work-history section, e.g. "Acme Corp — Software Engineer, 2020–2024"
+    // or "Acme Corp | Software Engineer | Jan 2020 – Dec 2022". These lines should not be scanned for skills.
+    [GeneratedRegex(@"[—–]|\d{4}\s*[-–—]\s*(?:\d{4}|present)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EmployerLine();
 
     private sealed class EvidenceTerms
     {
@@ -169,10 +194,16 @@ internal static partial class ResumeRedaction
         private readonly Regex matcher;
 
         public EvidenceTerms(params string[] values)
+            : this(values, null) { }
+
+        public EvidenceTerms(string[] values, Dictionary<string, string>? aliases)
         {
             labels = values.ToDictionary(value => value, StringComparer.OrdinalIgnoreCase);
-            var alternatives = string.Join("|", values.OrderByDescending(value => value.Length).Select(Regex.Escape));
-            matcher = new Regex($"(?<![\\p{{L}}\\p{{N}}+#])(?:{alternatives})(?![\\p{{L}}\\p{{N}}+#])",
+            if (aliases is not null)
+                foreach (var (alias, canonical) in aliases)
+                    labels[alias] = canonical;
+            var allKeys = labels.Keys.OrderByDescending(k => k.Length).Select(k => Regex.Escape(k).Replace(@"\ ", @"\s+"));
+            matcher = new Regex($"(?<![\\p{{L}}\\p{{N}}+#])(?:{string.Join("|", allKeys)})(?![\\p{{L}}\\p{{N}}+#])",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 

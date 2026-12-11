@@ -1,5 +1,6 @@
 using System.Security.Authentication;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -118,6 +119,11 @@ builder.Services.AddAuthorizationBuilder()
         .RequireClaim(PilotClaims.Institution, institution.Id.ToString()));
 
 var app = builder.Build();
+
+var mailOpts = app.Services.GetRequiredService<IOptions<PilotMailOptions>>().Value;
+app.Logger.LogInformation("SMTP: host={Host} port={Port} pickup={Pickup}",
+    mailOpts.Host, mailOpts.Port, mailOpts.PickupDirectory ?? "(none)");
+
 if (!contractOnly)
 {
     await app.Services.GetRequiredService<PilotDatabase>().InitializeAsync();

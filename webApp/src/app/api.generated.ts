@@ -2103,6 +2103,69 @@ export class MenteeProfileClient {
         }
         return _observableOf(null as any);
     }
+
+    /**
+     * @return No Content
+     */
+    discardDraft(): Observable<void> {
+        let url_ = this.baseUrl + "/api/mentee-profile/draft";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_ : any = {
+            observe: "response",
+            responseType: "blob",
+            headers: new HttpHeaders({
+            })
+        };
+
+        return this.http.request("delete", url_, options_).pipe(_observableMergeMap((response_ : any) => {
+            return this.processDiscardDraft(response_);
+        })).pipe(_observableCatch((response_: any) => {
+            if (response_ instanceof HttpResponseBase) {
+                try {
+                    return this.processDiscardDraft(response_ as any);
+                } catch (e) {
+                    return _observableThrow(e) as any as Observable<void>;
+                }
+            } else
+                return _observableThrow(response_) as any as Observable<void>;
+        }));
+    }
+
+    protected processDiscardDraft(response: HttpResponseBase): Observable<void> {
+        const status = response.status;
+        const responseBlob =
+            response instanceof HttpResponse ? response.body :
+            (response as any).error instanceof Blob ? (response as any).error : undefined;
+
+        let _headers: any = {}; if (response.headers) { for (let key of response.headers.keys()) { _headers[key] = response.headers.get(key); }}
+        if (status === 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return _observableOf(null as any);
+            }));
+        } else if (status === 401) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Unauthorized", status, _responseText, _headers);
+            }));
+        } else if (status === 403) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Forbidden", status, _responseText, _headers);
+            }));
+        } else if (status === 404) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Not Found", status, _responseText, _headers);
+            }));
+        } else if (status === 409) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("Conflict", status, _responseText, _headers);
+            }));
+        } else if (status !== 200 && status !== 204) {
+            return blobToText(responseBlob).pipe(_observableMergeMap((_responseText: string) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            }));
+        }
+        return _observableOf(null as any);
+    }
 }
 
 @Injectable({
@@ -7248,6 +7311,8 @@ export interface MentorReferral {
     declineReason: string | undefined;
     createdAt: string;
     closedAt: string | undefined;
+    jobTitle: string;
+    requisitionId: string | undefined;
     posting: OpportunityPosting | undefined;
     note: string | undefined;
     matchFactor: ReferralMatchFactorSummary | undefined;
@@ -7273,6 +7338,8 @@ export interface MentorshipMatch {
     myRole: string;
     partnerName: string;
     startedAt: string;
+    isPaused: boolean;
+    isEnded: boolean;
     meetings: MentorshipMeeting[];
 
     [key: string]: any;
@@ -7375,6 +7442,7 @@ export interface OpportunityQualification {
 export interface ParticipantSession {
     userId: string;
     username: string;
+    displayName: string;
     role: string;
     institutionId: string;
     institutionName: string;
@@ -7387,6 +7455,8 @@ export interface ParticipantSession {
 export interface ParticipationChangeRequest {
     change: string | undefined;
     reason: string | undefined;
+    startDate: string | undefined;
+    expectedReturnDate: string | undefined;
 
     [key: string]: any;
 }
@@ -7681,6 +7751,8 @@ export interface ReferralMessageRequest {
 }
 
 export interface RegistrationRequest {
+    firstName: string;
+    lastName: string;
     username: string | undefined;
     recoveryEmail: string;
     password: string;

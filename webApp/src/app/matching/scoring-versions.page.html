@@ -1,4 +1,12 @@
 <section class="page">
+  @if (state() === 'denied') {
+    <header class="page-header">
+      <h1>Access denied</h1>
+      <p class="page-description">Only IBM Program Administrators can manage mentor scoring versions.</p>
+    </header>
+  } @else if (state() === 'loading') {
+    <p class="meta" role="status">Loading scoring versions…</p>
+  } @else {
   <header class="page-header">
     <h1>Mentor scoring versions</h1>
     <p class="page-description">
@@ -25,7 +33,7 @@
       </span>
     </p>
   } @else if (!error()) {
-    <p class="meta" role="status">Loading scoring versions…</p>
+    <p class="meta" role="status">No scoring versions published yet.</p>
   }
 
   <section class="page-section" aria-labelledby="draft-heading">
@@ -153,5 +161,6 @@
         </table>
       </div>
     </section>
+  }
   }
 </section>

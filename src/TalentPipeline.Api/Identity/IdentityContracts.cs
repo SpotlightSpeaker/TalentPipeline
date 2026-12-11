@@ -3,6 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace TalentPipeline.Identity;
 
 public sealed record RegistrationRequest(
+    [property: Required, StringLength(64)] string FirstName,
+    [property: Required, StringLength(64)] string LastName,
     [property: StringLength(64)] string? Username,
     [property: Required, EmailAddress, StringLength(254)] string RecoveryEmail,
     [property: Required, StringLength(128)] string Password,
@@ -15,7 +17,7 @@ public sealed record LoginRequest(
 
 public sealed record RegistrationResponse(Guid UserId);
 
-public sealed record ParticipantSession(Guid UserId, string Username, string Role,
+public sealed record ParticipantSession(Guid UserId, string Username, string DisplayName, string Role,
     Guid InstitutionId, string InstitutionName, string DashboardRoute, bool MustChangePassword);
 
 public sealed record PasswordRecoveryRequest(

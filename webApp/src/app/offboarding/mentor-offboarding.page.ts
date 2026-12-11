@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AffectedMentee, ApiException, OffboardingClient, OffboardingMentor, OpenReassignmentCase, ProblemDetails, ReassignmentClient } from '../api.generated';
+import { mentorStatusLabel } from '../mentor-profile.page';
 import { Icon } from '../shell/icon';
 
 const changeLabels: Record<string, string> = {
@@ -16,6 +17,14 @@ const changeLabels: Record<string, string> = {
   imports: [DatePipe, RouterLink, Icon],
   template: `
     <section class="page">
+      @if (pageState() === 'denied') {
+        <header class="page-header">
+          <h1>Access denied</h1>
+          <p class="page-description">Only IBM Program Administrators can manage mentor offboarding.</p>
+        </header>
+      } @else if (pageState() === 'loading') {
+        <p class="meta" role="status">Loading mentor offboarding…</p>
+      } @else {
       <header class="page-header">
         <h1>Mentor offboarding</h1>
         <p class="page-description">
@@ -94,7 +103,7 @@ const changeLabels: Record<string, string> = {
                       </p>
                     </div>
                     <span class="cluster">
-                      <span class="tag" [class.red]="mentor.status === 'InActive'">{{ mentor.status }}</span>
+                      <span class="tag" [class.red]="mentor.status === 'InActive'">{{ statusLabel(mentor.status) }}</span>
                       @if (mentor.change) {
                         <span class="tag" [class.yellow]="mentor.change === 'Leave'" [class.teal]="mentor.change !== 'Leave'">{{ label(mentor.change) }}</span>
                       }
@@ -149,6 +158,7 @@ const changeLabels: Record<string, string> = {
           <p class="meta" role="status">Loading mentors…</p>
         }
       </section>
+      }
     </section>
   `,
 })
@@ -158,6 +168,7 @@ export class MentorOffboardingPage {
   readonly cases = signal<OpenReassignmentCase[] | null>(null);
   private readonly router = inject(Router);
   readonly mentors = signal<OffboardingMentor[] | null>(null);
+  readonly pageState = signal<'loading' | 'ready' | 'denied'>('loading');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly status = signal('');
@@ -166,11 +177,31 @@ export class MentorOffboardingPage {
     this.mentors()?.reduce((sum, mentor) => sum + mentor.affectedMentees.length, 0) ?? 0);
 
   constructor() {
-    void this.perform(() => this.reload(), 'Mentors could not be loaded.');
+    void this.initialLoad();
+  }
+
+  private async initialLoad(): Promise<void> {
+    try {
+      await this.reload();
+      this.pageState.set('ready');
+    } catch (error) {
+      if (error instanceof ApiException && error.status === 401) {
+        await this.router.navigateByUrl('/sign-in');
+      } else if (error instanceof ApiException && error.status === 403) {
+        this.pageState.set('denied');
+      } else {
+        this.pageState.set('ready');
+        this.error.set('Mentors could not be loaded.');
+      }
+    }
   }
 
   label(change: string): string {
     return changeLabels[change] ?? change;
+  }
+
+  statusLabel(status: string): string {
+    return mentorStatusLabel(status);
   }
 
   state(mentee: AffectedMentee): string {
@@ -218,7 +249,7 @@ export class MentorOffboardingPage {
       if (error instanceof ApiException && error.status === 401) {
         await this.router.navigateByUrl('/sign-in');
       } else if (error instanceof ApiException && error.status === 403) {
-        this.error.set('Your account cannot manage mentor offboarding.');
+        this.pageState.set('denied');
       } else if (error instanceof ApiException && error.status === 409) {
         this.error.set((error.result as ProblemDetails | undefined)?.title ?? fallback);
         this.mentors.set(await firstValueFrom(this.api.listMentors()).catch(() => this.mentors()));

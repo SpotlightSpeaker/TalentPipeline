@@ -157,6 +157,15 @@ export class MenteeProfilePage {
     }, 'The draft could not be approved. Try again.');
   }
 
+  async discardDraft(): Promise<void> {
+    if (this.busy()) return;
+
+    await this.perform(async () => {
+      await firstValueFrom(this.client.discardDraft());
+      this.status.set('Draft discarded. Your approved profile is active.');
+    }, 'The draft could not be discarded. Try again.');
+  }
+
   async requestMatch(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);

@@ -47,10 +47,26 @@ public sealed class PilotAccountService(
             Id = Guid.NewGuid(),
             InstitutionId = institution.Id,
             Role = role.Name,
+            FirstName = request.FirstName.Trim(),
+            LastName = request.LastName.Trim(),
             UserName = string.IsNullOrWhiteSpace(username) ? email : username,
             Email = email
         };
-        return (user.Id, await users.CreateAsync(user, request.Password));
+        var result = await users.CreateAsync(user, request.Password);
+        // Replace the specific "DuplicateUserName" / "DuplicateEmail" errors from Identity with a single
+        // neutral message so that sign-up does not confirm whether an account already exists.
+        var hasDuplicate = result.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail");
+        if (hasDuplicate)
+        {
+            var otherErrors = result.Errors.Where(e => e.Code is not "DuplicateUserName" and not "DuplicateEmail").ToArray();
+            var neutralError = new IdentityError
+            {
+                Code = nameof(request.RecoveryEmail),
+                Description = "An account with these details already exists."
+            };
+            result = IdentityResult.Failed([neutralError, .. otherErrors]);
+        }
+        return (user.Id, result);
     }
 
     public async Task<ParticipantSession?> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -166,7 +182,9 @@ public sealed class PilotAccountService(
     public ParticipantSession BuildSession(PilotUser user)
     {
         var role = PilotRoles.All.Single(role => role.Name == user.Role);
-        return new ParticipantSession(user.Id, user.UserName!, user.Role, user.InstitutionId, institution.Name,
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+        var displayName = string.IsNullOrWhiteSpace(fullName) ? user.UserName! : fullName;
+        return new ParticipantSession(user.Id, user.UserName!, displayName, user.Role, user.InstitutionId, institution.Name,
             user.MustChangePassword ? "/change-password" : $"/dashboard/{role.Route}", user.MustChangePassword);
     }
 

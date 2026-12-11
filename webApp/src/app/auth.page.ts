@@ -20,6 +20,8 @@ export class AuthPage {
   readonly working = signal(false);
   readonly errors = signal<string[]>([]);
   role = '';
+  firstName = '';
+  lastName = '';
   username = '';
   recoveryEmail = '';
   login = '';
@@ -34,6 +36,8 @@ export class AuthPage {
     try {
       if (this.registration) {
         await firstValueFrom(this.identity.register({
+          firstName: this.firstName.trim(),
+          lastName: this.lastName.trim(),
           username: this.username.trim() || undefined,
           recoveryEmail: this.recoveryEmail.trim(),
           password: this.password,
